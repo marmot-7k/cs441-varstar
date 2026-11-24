@@ -1,0 +1,68 @@
+[RRab] ensuring photometry for 600 stars ...
+[RRc] ensuring photometry for 600 stars ...
+[DCEP] ensuring photometry for 600 stars ...
+[DSCT] ensuring photometry for 600 stars ...
+[EB_NC] ensuring photometry for 600 stars ...
+[EB_C] ensuring photometry for 600 stars ...
+computing candidates for 3600 stars ...
+[Parallel(n_jobs=12)]: Using backend LokyBackend with 12 concurrent workers.
+[Parallel(n_jobs=12)]: Done  48 tasks      | elapsed:   28.4s
+[Parallel(n_jobs=12)]: Done 138 tasks      | elapsed:  1.1min
+[Parallel(n_jobs=12)]: Done 264 tasks      | elapsed:  1.7min
+[Parallel(n_jobs=12)]: Done 426 tasks      | elapsed:  2.5min
+[Parallel(n_jobs=12)]: Done 624 tasks      | elapsed:  3.7min
+[Parallel(n_jobs=12)]: Done 858 tasks      | elapsed:  4.8min
+[Parallel(n_jobs=12)]: Done 1128 tasks      | elapsed:  6.3min
+[Parallel(n_jobs=12)]: Done 1434 tasks      | elapsed:  9.6min
+[Parallel(n_jobs=12)]: Done 1776 tasks      | elapsed: 13.1min
+[Parallel(n_jobs=12)]: Done 2154 tasks      | elapsed: 15.4min
+[Parallel(n_jobs=12)]: Done 2568 tasks      | elapsed: 18.8min
+[Parallel(n_jobs=12)]: Done 3018 tasks      | elapsed: 23.7min
+[Parallel(n_jobs=12)]: Done 3504 tasks      | elapsed: 28.9min
+[Parallel(n_jobs=12)]: Done 3600 out of 3600 | elapsed: 29.8min finished
+dropped 14 stars (no photometry or <10 points)
+
+Top parameter sets on the TUNE split (19440 evaluated; mean per-class recovery):
+select_by  select_margin  use_bls  log10_p_max  amp_ratio_min  cos_phi21_min  r21_min  asym_max  frac_faint_max  dip2_rel_max  bdip2_snr_max  bdip2_sep_min  cos_phi31_min  cos_sum_min    macro    worst
+      bic           20.0     True         -6.0            0.1            0.7     0.03       0.3             1.0           0.5            4.0            0.4           -1.0         -2.0 0.940886 0.902685
+      bic           20.0     True         -6.0            0.1            0.7     0.03       0.2             1.0           0.5            4.0            0.4           -1.0         -2.0 0.940867 0.885906
+      bic           10.0     True         -6.0            0.1            0.7     0.03       0.2             1.0           0.5            4.0            0.4           -1.0         -2.0 0.940860 0.885906
+      bic           20.0     True         -6.0            0.1            0.7     0.00       0.3             1.0           0.5            4.0            0.4           -1.0         -2.0 0.940338 0.902685
+      bic           20.0     True         -6.0            0.1            0.7     0.03       1.0             1.0           0.5            4.0            0.4           -1.0         -2.0 0.940334 0.902685
+      bic           20.0     True         -6.0            0.1            0.7     0.03       0.3             1.0           1.0            4.0            0.4           -1.0         -2.0 0.940326 0.899329
+      bic           10.0     True         -6.0            0.1            0.7     0.03       0.3             1.0           0.5            4.0            0.4           -1.0         -2.0 0.940319 0.899329
+      bic           20.0     True         -6.0            0.1            0.7     0.00       0.2             1.0           0.5            4.0            0.4           -1.0         -2.0 0.940319 0.885906
+      bic           10.0     True         -6.0            0.1            0.7     0.00       0.2             1.0           0.5            4.0            0.4           -1.0         -2.0 0.940311 0.885906
+      bic           20.0     True         -6.0            0.1            0.8     0.03       0.3             1.0           0.5            4.0            0.4           -1.0         -2.0 0.940311 0.899329
+      bic           20.0     True         -6.0            0.1            0.7     0.03       0.2             1.0           1.0            4.0            0.4           -1.0         -2.0 0.940308 0.882550
+      bic           10.0     True         -6.0            0.1            0.7     0.03       0.2             1.0           1.0            4.0            0.4           -1.0         -2.0 0.940300 0.882550
+      bic           20.0     True         -6.0            0.1            0.7     0.00       0.3             1.0           1.0            4.0            0.4           -1.0         -2.0 0.939778 0.899329
+      bic           20.0     True         -6.0            0.1            0.7     0.03       1.0             1.0           1.0            4.0            0.4           -1.0         -2.0 0.939775 0.899329
+      bic           10.0     True         -6.0            0.1            0.7     0.00       0.3             1.0           0.5            4.0            0.4           -1.0         -2.0 0.939771 0.899329
+
+best on tune split: Params(select_by='bic', select_margin=20.0, use_bls=True, log10_p_max=-6.0, amp_ratio_min=0.1, cos_phi21_min=0.7, r21_min=0.03, asym_max=0.3, frac_faint_max=1.0, dip2_rel_max=0.5, bdip2_snr_max=4.0, bdip2_sep_min=0.4, cos_phi31_min=-1.0, cos_sum_min=-2.0)
+NOTE: differs from DEFAULT_PARAMS in src/varstar/period.py -- update it to adopt.
+
+=== TUNE split ===
+         n  ls_correct  correct  half  double  other
+label                                               
+RRab   300       0.910    0.970 0.000   0.003  0.027
+RRc    300       0.973    0.937 0.000   0.037  0.027
+DCEP   300       0.973    0.963 0.003   0.013  0.020
+DSCT   299       0.973    0.957 0.000   0.017  0.027
+EB_NC  298       0.003    0.903 0.010   0.027  0.060
+EB_C   298       0.000    0.916 0.060   0.000  0.023
+mean per-class recovery: highest LS peak 0.639 -> pipeline 0.941
+
+=== EVAL split ===
+         n  ls_correct  correct  half  double  other
+label                                               
+RRab   299       0.910    0.963 0.000   0.003  0.033
+RRc    300       0.977    0.917 0.000   0.053  0.030
+DCEP   300       0.963    0.947 0.000   0.023  0.030
+DSCT   300       0.923    0.917 0.000   0.013  0.070
+EB_NC  300       0.010    0.853 0.013   0.053  0.080
+EB_C   292       0.000    0.952 0.034   0.000  0.014
+mean per-class recovery: highest LS peak 0.631 -> pipeline 0.925
+
+figures written to C:\Users\willi\Desktop\CS441\reports\figures

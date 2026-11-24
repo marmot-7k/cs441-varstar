@@ -1,0 +1,14 @@
+# Raw downloads (re-fetchable, cached by scripts)
+data/raw/
+
+# Virtual environment
+.venv/
+
+# Python cruft
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Per-star feature caches (rebuilt by scripts/05_build_features.py)
+data/interim/features_*/

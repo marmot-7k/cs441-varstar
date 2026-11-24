@@ -1,0 +1,13 @@
+numpy
+pandas
+scipy
+pyarrow
+requests
+tqdm
+astropy
+astroquery
+scikit-learn
+matplotlib
+joblib
+streamlit
+pytest
