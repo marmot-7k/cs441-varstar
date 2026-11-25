@@ -160,7 +160,9 @@ scaling, fitted on all 28,647 rows: `models/classifier.joblib`.
 - the feature list and the features not used;
 - features, augmentation and period-parameter versions;
 - training-data md5, seed and CV scores;
-- the git commit it was trained from, and `frozen: true`.
+- the git commit it was trained from (`0af5df4`), and `frozen: true`.
+
+The model is 45 MB (5 calibrated HGB copies from `ensemble=True`).
 
 `12_evaluate_test.py` refuses any model that isn't frozen.
 
@@ -785,7 +787,7 @@ For reference, the steps were:
 
 **Then: test and app**
 1. `11_ztf_features.py`, then **one** run of
-   `12_evaluate_test.py --confirm "final evaluation of frozen model <hash>"`.
+   `12_evaluate_test.py --confirm "final evaluation of frozen model 0af5df4"`.
    Any later run is also logged and must be reported, never used for tuning.
 2. Streamlit app in `app/`:
    - takes an upload of (t, mag, err);
@@ -823,4 +825,7 @@ For reference, the steps were:
   `period.py` or `augment.py` without being ready to rebuild.
 - `classifier.json` records `frozen: true` only when `08` ran on a clean git
   tree. To refreeze after a change: commit, then rerun `08` (cached, fast), then
-  commit the model.
+  commit the model. **Don't redirect its output into `reports/`**: a shell
+  redirect truncates the tracked `model_selection.log` before Python starts,
+  and the tree counts as dirty. Write the log outside the repo and copy it in
+  afterwards.

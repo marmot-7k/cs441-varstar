@@ -1,0 +1,128 @@
+{
+  "config": "hgb lr=0.05 leaves=31 l2=1",
+  "calibration_method": "temperature",
+  "features": [
+    "log10_period",
+    "log10_period_base",
+    "ls_power",
+    "bic_gap",
+    "odd_amp_ratio",
+    "r21",
+    "r31",
+    "cos_phi21",
+    "sin_phi21",
+    "cos_phi31",
+    "sin_phi31",
+    "asym",
+    "frac_faint",
+    "k_best",
+    "r21_base",
+    "cos_phi21_base",
+    "sin_phi21_base",
+    "asym_base",
+    "frac_faint_base",
+    "amp_fit",
+    "amp_p5_95",
+    "resid_frac",
+    "skew",
+    "kurtosis",
+    "beyond1std",
+    "stetson_k"
+  ],
+  "features_not_used": [
+    "from_bls",
+    "odd_log10_p",
+    "log_bdip2_snr_base",
+    "bdip2_sep",
+    "doubled",
+    "bdip2_rel",
+    "log_bdip2_snr"
+  ],
+  "classes": [
+    "DCEP",
+    "DSCT",
+    "EB_C",
+    "EB_NC",
+    "RRab",
+    "RRc"
+  ],
+  "features_version": "3",
+  "augment_version": "5",
+  "period_params": {
+    "select_by": "bic",
+    "select_margin": 20.0,
+    "use_bls": true,
+    "log10_p_max": -6.0,
+    "amp_ratio_min": 0.1,
+    "cos_phi21_min": 0.7,
+    "r21_min": 0.03,
+    "asym_max": 1.0,
+    "frac_faint_max": 1.0,
+    "dip2_rel_max": 0.5,
+    "bdip2_snr_max": 4.0,
+    "bdip2_sep_min": 0.4,
+    "cos_phi31_min": -1.0,
+    "cos_sum_min": -2.0
+  },
+  "training_data": "data\\processed\\ogle_features.parquet",
+  "training_data_md5": "6679683d2173739f0559aad5b525ac8f",
+  "n_rows": 28647,
+  "n_stars": 9549,
+  "seed": 441,
+  "git": "0af5df4",
+  "frozen": true,
+  "cv": {
+    "ztf_macro_f1": 0.9471891520077442,
+    "ztf_macro_f1_sd": 0.00398410621116859,
+    "ztf_balanced_acc": 0.9472166381755228,
+    "ztf_balanced_acc_sd": 0.004024442900724247,
+    "ogle_macro_f1": 0.9759892764478536,
+    "ogle_macro_f1_sd": 0.0052115276863575625,
+    "ogle_balanced_acc": 0.9759969399206598,
+    "ogle_balanced_acc_sd": 0.005195418111428408,
+    "fit_s": 59.619553999975324
+  },
+  "calibration": {
+    "log_loss": 0.15511925332995335,
+    "ece": 0.004837013143949908,
+    "brier": 0.07790777951633564,
+    "macro_f1": 0.9473800166740799,
+    "mean_confidence": 0.9500232094277936,
+    "accuracy": 0.9472719656508535
+  },
+  "calibration_all": {
+    "none": {
+      "log_loss": 0.20781160729666504,
+      "ece": 0.032300432996062625,
+      "brier": 0.08608777702364315,
+      "macro_f1": 0.9471806805272688,
+      "mean_confidence": 0.9793629526316268,
+      "accuracy": 0.947062519635564
+    },
+    "temperature": {
+      "log_loss": 0.15511925332995335,
+      "ece": 0.004837013143949908,
+      "brier": 0.07790777951633564,
+      "macro_f1": 0.9473800166740799,
+      "mean_confidence": 0.9500232094277936,
+      "accuracy": 0.9472719656508535
+    },
+    "sigmoid": {
+      "log_loss": 0.16738277865922052,
+      "ece": 0.01536715528080561,
+      "brier": 0.08005679795718784,
+      "macro_f1": 0.9473331069587058,
+      "mean_confidence": 0.9330987114419648,
+      "accuracy": 0.9472196041470311
+    },
+    "isotonic": {
+      "log_loss": 0.17170017292698264,
+      "ece": 0.013217097368125178,
+      "brier": 0.08052963754017421,
+      "macro_f1": 0.9471984404438344,
+      "mean_confidence": 0.9355585393672019,
+      "accuracy": 0.9471148811393864
+    }
+  },
+  "created": "2026-11-25 00:44:14"
+}

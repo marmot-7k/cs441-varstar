@@ -90,4 +90,4 @@ isotonic       0.1717  0.0132  0.0805    0.9472           0.9356    0.9471
 ```
 
 Figures: `reports/figures/phase2_model_comparison.png`, `phase2_confusion_ztf_like.png`, `phase2_permutation_importance.png`, `phase2_calibration.png`.
-Model: `models/classifier.joblib` + `models/classifier.json` (git 6439a03-dirty; NOT frozen: uncommitted changes).
+Model: `models/classifier.joblib` + `models/classifier.json` (git 0af5df4; frozen).
