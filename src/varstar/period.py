@@ -152,6 +152,7 @@ class PeriodResult:
     odd_log10_p: float      # odd-harmonic F-test at 2 * period_base
     odd_amp_ratio: float
     bic_gap: float          # BIC(runner-up candidate) - BIC(chosen); small = ambiguous period
+    alt_period: float       # the runner-up candidate's period (NaN if none)
     n_used: int
 
     def as_dict(self) -> dict:
@@ -318,15 +319,35 @@ def _excursion(coef, phase) -> float:
     return float(np.ptp(curve(_EXC_GRID)) / max(np.ptp(curve(phase)), 1e-12))
 
 
-def _bic_fit(t, y, sw, period):
+def wquantile(x, w, q):
+    """Weighted quantile(s), q in [0, 1]; equals np.quantile (linear) for equal weights.
+
+    Sorted value i sits at cumulative position (W_i - w_i/2 - w_0/2) / (W - w_0/2 - w_last/2),
+    W_i = cumulative weight; the quantile is linearly interpolated between positions.
+    """
+    x = np.asarray(x, float)
+    w = np.asarray(w, float)
+    o = np.argsort(x, kind="stable")
+    x, w = x[o], w[o]
+    if len(x) == 1:
+        return np.full(np.shape(q), x[0]) if np.ndim(q) else float(x[0])
+    cw = np.cumsum(w)
+    pos = (cw - w / 2 - w[0] / 2) / (cw[-1] - w[0] / 2 - w[-1] / 2)
+    return np.interp(q, pos, x)
+
+
+def _bic_fit(t, y, sw, period, n_eff=None):
     """Best-BIC Fourier fit at ``period``: (bic, K, coefficients).
 
     Orders K >= 2 whose curve swings more than EXCURSION_MAX beyond its range
     at the observed phases are rejected: they are unconstrained inside phase
     gaps, so their amplitude and shape are artefacts (and their BIC would
     flatter alias periods with poor phase coverage).
+
+    ``n_eff``: effective number of independent points when ``sw`` carries
+    night weights (= number of nights); default len(t).
     """
-    n = len(t)
+    n = len(t) if n_eff is None else float(n_eff)
     k_max = int(min(BIC_MAX_HARMONICS, (n - 10) // 4))
     phase = (t / period) % 1.0
     best = (np.inf, 0, np.array([np.average(y, weights=sw**2)]))
@@ -370,22 +391,35 @@ def _shape(coef) -> dict:
     return dict(asym=asym, frac_faint=frac_faint, dip2_rel=dip2_rel)
 
 
-def binned_dips(t, y, period) -> dict:
-    """Second-dip statistics of the phase-binned median light curve (no ringing)."""
-    n = len(t)
+def binned_dips(t, y, period, w=None) -> dict:
+    """Second-dip statistics of the phase-binned median light curve (no ringing).
+
+    ``w``: optional night weights; medians become weighted medians and the
+    points per bin become the weight per bin (nights per bin).
+    """
+    if w is None:
+        n = len(t)
+        med_fn = lambda v, ww: np.median(v)
+        cnt_fn = lambda idx, B: np.bincount(idx, minlength=B)
+        w = np.ones(len(t))
+    else:
+        n = float(np.sum(w))
+        med_fn = lambda v, ww: float(wquantile(v, ww, 0.5))
+        cnt_fn = lambda idx, B: np.bincount(idx, weights=w, minlength=B)
     B = int(np.clip(n // PTS_PER_BIN, BIN_MIN, BIN_MAX))
     idx = np.minimum(((t / period) % 1.0 * B).astype(int), B - 1)
-    cnt = np.bincount(idx, minlength=B)
+    cnt = cnt_fn(idx, B)
     med = np.full(B, np.nan)
     for b in np.flatnonzero(cnt):
-        med[b] = np.median(y[idx == b])
+        sel = idx == b
+        med[b] = med_fn(y[sel], w[sel])
     good = np.isfinite(med)
     if good.sum() < 4:
         return dict(bdip2_rel=0.0, bdip2_snr=0.0, bdip2_sep=0.0)
     x = np.arange(B)
     med = np.interp(x, x[good], med[good], period=B)
     resid = y - med[idx]
-    sig = 1.4826 * np.median(np.abs(resid - np.median(resid)))
+    sig = 1.4826 * med_fn(np.abs(resid - med_fn(resid, w)), w)
     sig_bin = sig / np.sqrt(max(np.median(cnt[cnt > 0]), 1.0))
     curve = np.convolve(np.tile(med, 3), np.ones(3) / 3, mode="same")   # light circular smoothing
     pk, prop = signal.find_peaks(curve, prominence=0)
@@ -401,8 +435,9 @@ def binned_dips(t, y, period) -> dict:
                 bdip2_sep=float(min(sep, 1 - sep)))
 
 
-def _fourier4(t, y, sw, period) -> dict:
-    K = int(min(FIT_HARMONICS, (len(t) - 5) // 6))
+def _fourier4(t, y, sw, period, n_eff=None) -> dict:
+    n = len(t) if n_eff is None else float(n_eff)
+    K = int(min(FIT_HARMONICS, (n - 5) // 6))
     nan = float("nan")
     if K < 1:
         return dict(rss4=nan, r21=nan, phi21=nan, r31=nan, phi31=nan)
@@ -423,9 +458,9 @@ def _fourier4(t, y, sw, period) -> dict:
     )
 
 
-def _odd_harmonic_test(t, y, sw, period):
+def _odd_harmonic_test(t, y, sw, period, n_eff=None):
     """F-test: do alternate cycles differ when folding at 2 * period?"""
-    n = len(t)
+    n = len(t) if n_eff is None else float(n_eff)
     K = int(min(ODD_MAX_HARMONICS, (n - 10) // 8))
     if K < 1:
         return 0.0, 0.0
@@ -471,11 +506,21 @@ def refine_period(t, y, sw, period) -> float:
     return 1.0 / float(res.x if res.fun <= min(vals) else fb)
 
 
-def candidate_stats(t, y, sw, period) -> dict:
-    bic, k_best, coef = _bic_fit(t, y, sw, period)
-    odd_p, odd_r = _odd_harmonic_test(t, y, sw, period)
-    return dict(bic=float(bic), k_best=int(k_best), **_fourier4(t, y, sw, period),
-                **_shape(coef), **binned_dips(t, y, period),
+def candidate_stats(t, y, sw, period, w=None) -> dict:
+    """All statistics of one trial period.
+
+    ``w``: optional per-point night weights (varstar.cadence.night_weights).
+    The fits then use sw * sqrt(w) and the number of nights as the effective
+    number of points, so a densely observed night counts once. The period
+    search itself never passes ``w``.
+    """
+    n_eff = None
+    if w is not None:
+        sw, n_eff = sw * np.sqrt(w), float(np.sum(w))
+    bic, k_best, coef = _bic_fit(t, y, sw, period, n_eff)
+    odd_p, odd_r = _odd_harmonic_test(t, y, sw, period, n_eff)
+    return dict(bic=float(bic), k_best=int(k_best), **_fourier4(t, y, sw, period, n_eff),
+                **_shape(coef), **binned_dips(t, y, period, w),
                 odd_log10_p=odd_p, odd_amp_ratio=odd_r)
 
 
@@ -535,10 +580,13 @@ def choose(cands: pd.DataFrame, params: Params = DEFAULT_PARAMS, key: str | None
     chosen_period = pd.Series(df.loc[chosen, "period"].to_numpy(), index=df.loc[chosen, key].to_numpy())
     rel = (df["period"] / df[key].map(chosen_period) - 1.0).abs()
     others = bic.where(rel > BIC_GAP_MIN_REL_DIFF, np.inf)
-    runner_up = others.groupby(df[key], sort=False).min().reindex(sel[key]).to_numpy()
+    g_others = others.groupby(df[key], sort=False)
+    runner_up = g_others.min().reindex(sel[key]).to_numpy()
+    runner_idx = g_others.idxmin().reindex(sel[key]).to_numpy()
     with np.errstate(invalid="ignore"):
         gap = runner_up - bic.loc[chosen].to_numpy()
     sel["bic_gap"] = np.where(np.isfinite(gap), gap, np.nan)   # NaN: only one usable candidate
+    sel["alt_period"] = np.where(np.isfinite(gap), df.loc[runner_idx, "period"].to_numpy(), np.nan)
 
     with np.errstate(invalid="ignore"):
         by_odd = (sel["odd_log10_p"] < params.log10_p_max) & (sel["odd_amp_ratio"] > params.amp_ratio_min)
@@ -570,7 +618,7 @@ def find_period(t, mag, err, params: Params = DEFAULT_PARAMS) -> PeriodResult:
         selected_rank=int(s["rank"]), selected_source=str(s["source"]),
         doubled=bool(s["doubled"]), doubled_by=str(s["doubled_by"]),
         **{c: (int(s[c]) if c == "k_best" else float(s[c])) for c in STAT_COLUMNS},
-        bic_gap=float(s["bic_gap"]), n_used=int(s["n_used"]),
+        bic_gap=float(s["bic_gap"]), alt_period=float(s["alt_period"]), n_used=int(s["n_used"]),
     )
 
 

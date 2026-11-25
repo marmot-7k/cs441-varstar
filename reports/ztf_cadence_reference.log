@@ -1,0 +1,41 @@
+600 reference stars (100 per class, last in draw order)
+[Parallel(n_jobs=4)]: Using backend ThreadingBackend with 4 concurrent workers.
+[Parallel(n_jobs=4)]: Done  10 tasks      | elapsed:    0.0s
+[Parallel(n_jobs=4)]: Done  64 tasks      | elapsed:    0.3s
+[Parallel(n_jobs=4)]: Done 154 tasks      | elapsed:    0.7s
+[Parallel(n_jobs=4)]: Done 280 tasks      | elapsed:    1.5s
+[Parallel(n_jobs=4)]: Done 442 tasks      | elapsed:  6.5min
+[Parallel(n_jobs=4)]: Done 600 out of 600 | elapsed: 12.2min finished
+
+failed downloads: 0; usable (>= 30 points): 520 of 600
+      n_points  n_nights  baseline_d  max_per_night  frac_on_multi_nights  frac_on_densest_night  n_seasons
+0.05     79.80     47.90    2152.465           2.00                 0.153                  0.007        4.0
+0.10    144.00    109.70    2568.863           4.00                 0.259                  0.008        4.0
+0.25    509.75    328.75    2679.769           6.75                 0.370                  0.030        6.0
+0.50    901.00    537.00    2732.301         119.00                 0.480                  0.121        8.0
+0.75   1083.75    667.25    2750.776         143.00                 0.600                  0.170        9.0
+0.90   1203.00    738.10    2752.632         164.10                 0.687                  0.273       10.0
+0.95   1409.05    760.00    2762.111         269.00                 0.715                  0.316       10.0
+
+median per class:
+       n_points  n_nights  baseline_d  max_per_night  frac_on_multi_nights  frac_on_densest_night  n_seasons
+label                                                                                                       
+DCEP      934.0     567.0     2746.17          120.0                  0.44                   0.13        8.0
+DSCT      953.0     564.0     2734.07          120.0                  0.46                   0.12        8.0
+EB_C      962.0     569.0     2741.64          130.0                  0.48                   0.12        8.0
+EB_NC     992.5     602.5     2748.02          131.0                  0.47                   0.13        8.0
+RRab      488.5     223.0     2664.37           30.5                  0.53                   0.10        8.0
+RRc       616.0     341.0     2697.67           82.0                  0.56                   0.11        8.0
+wrote C:\Users\willi\Desktop\CS441\data\interim\ztf_cadence_reference.parquet and C:\Users\willi\Desktop\CS441\reports\figures\cadence_reference.png
+\.venv\Lib\site-packages\joblib\parallel.py", line 1806, in _retrieve
+    self._raise_error_fast()
+    ~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\willi\Desktop\CS441\.venv\Lib\site-packages\joblib\parallel.py", line 1885, in _raise_error_fast
+    error_job.get_result(self.timeout)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "C:\Users\willi\Desktop\CS441\.venv\Lib\site-packages\joblib\parallel.py", line 780, in get_result
+    return self._return_or_raise()
+           ~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\willi\Desktop\CS441\.venv\Lib\site-packages\joblib\parallel.py", line 795, in _return_or_raise
+    raise self._result
+PermissionError: [WinError 32] The process cannot access the file because it is being used by another process: 'C:\\Users\\willi\\Desktop\\CS441\\data\\raw\\ztf\\ref_lc\\396242.csv.part' -> 'C:\\Users\\willi\\Desktop\\CS441\\data\\raw\\ztf\\ref_lc\\396242.csv'

@@ -1,0 +1,36 @@
+9549 stars x 3 versions; cache features_v3_aug5_878254d6
+[Parallel(n_jobs=16)]: Using backend LokyBackend with 16 concurrent workers.
+[Parallel(n_jobs=16)]: Done  40 tasks      | elapsed:   28.8s
+[Parallel(n_jobs=16)]: Done 130 tasks      | elapsed:  1.2min
+[Parallel(n_jobs=16)]: Done 256 tasks      | elapsed:  2.3min
+[Parallel(n_jobs=16)]: Done 418 tasks      | elapsed:  3.7min
+[Parallel(n_jobs=16)]: Done 616 tasks      | elapsed:  5.7min
+[Parallel(n_jobs=16)]: Done 850 tasks      | elapsed:  8.0min
+[Parallel(n_jobs=16)]: Done 1120 tasks      | elapsed: 10.3min
+[Parallel(n_jobs=16)]: Done 1426 tasks      | elapsed: 13.1min
+[Parallel(n_jobs=16)]: Done 1768 tasks      | elapsed: 16.3min
+[Parallel(n_jobs=16)]: Done 2146 tasks      | elapsed: 20.3min
+[Parallel(n_jobs=16)]: Done 2560 tasks      | elapsed: 25.0min
+[Parallel(n_jobs=16)]: Done 3010 tasks      | elapsed: 30.0min
+[Parallel(n_jobs=16)]: Done 3496 tasks      | elapsed: 37.5min
+[Parallel(n_jobs=16)]: Done 4018 tasks      | elapsed: 46.8min
+[Parallel(n_jobs=16)]: Done 4576 tasks      | elapsed: 56.7min
+[Parallel(n_jobs=16)]: Done 5170 tasks      | elapsed: 65.1min
+[Parallel(n_jobs=16)]: Done 5800 tasks      | elapsed: 71.9min
+[Parallel(n_jobs=16)]: Done 6466 tasks      | elapsed: 80.2min
+[Parallel(n_jobs=16)]: Done 7168 tasks      | elapsed: 92.1min
+[Parallel(n_jobs=16)]: Done 7906 tasks      | elapsed: 103.5min
+[Parallel(n_jobs=16)]: Done 8680 tasks      | elapsed: 116.0min
+[Parallel(n_jobs=16)]: Done 9490 tasks      | elapsed: 129.2min
+[Parallel(n_jobs=16)]: Done 9549 out of 9549 | elapsed: 130.1min finished
+
+wrote 28647 rows (9549 stars) to C:\Users\willi\Desktop\CS441\data\processed\ogle_features.parquet
+rows with all-NaN features (too few points): 0
+version  ogle  ztf1  ztf2
+label                    
+DCEP     1549  1549  1549
+DSCT     1600  1600  1600
+EB_C     1600  1600  1600
+EB_NC    1600  1600  1600
+RRab     1600  1600  1600
+RRc      1600  1600  1600

@@ -1,8 +1,20 @@
 # Handoff: CS 441 variable-star light-curve classifier
 
-Status as of 2026-11-24. Phase 0 (setup) and Phase 1 (training sample, period
-search, features, augmentation, robustness report) are done. Phase 2 (model
-selection) has not started.
+Status as of 2026-11-25:
+- **Done:** Phase 0 (setup) and Phase 1 (training sample, period search,
+  features, augmentation, robustness report).
+- **Phase 2 done: the model is frozen.** Track B (B1–B5) is complete:
+  - 26 model features;
+  - ZTF-reference augmentation ranges;
+  - night-weighted features (v3);
+  - temperature-scaled probabilities.
+
+  ZTF-like CV macro-F1 is 0.947. See section 2a.
+- **ZTF test set: ready to vet.** Candidates are drawn, and vetting batch 1 is
+  downloaded: 793 stars are ready to vet. **Hand vetting has not started.**
+  See section 2b.
+- **`12_evaluate_test.py` has never been run.**
+- **Plan for what's next:** section 11.
 
 Read [CLAUDE.md](CLAUDE.md) first: it holds the project rules, and everything
 below follows them.
@@ -24,18 +36,19 @@ a period search and features that survive that shift.
 The training sample has 9,549 stars: 1,600 per class, except Cepheids, which
 have 1,549 (all that have at least 30 points). Each star appears three times:
 the original OGLE light curve and two ZTF-like degraded copies. That gives
-28,647 rows, of which 4 are empty (too few nights to make a ZTF-like copy).
+28,647 rows, none empty. These are features v3 (night-weighted) and
+augmentation v5 (ZTF-reference ranges); see sections 7 and 8.
 
 **Period recovery** (found period within 1% of the OGLE catalog period):
 
-| Class | OGLE original | ZTF-like copy |
-|---|---|---|
-| RRab | 97.9% | 94.8% |
-| RRc | 92.8% | 86.8% |
-| DCEP | 96.2% | 92.8% |
-| DSCT | 93.3% | 73.9% |
-| EB_NC | 87.2% | 51.3% |
-| EB_C | 93.6% | 82.9% |
+| Class | OGLE original | ZTF-like copy (v5) | ZTF-like copy (v4, before B2) |
+|---|---|---|---|
+| RRab | 97.9% | 95.7% | 94.8% |
+| RRc | 92.8% | 87.8% | 86.8% |
+| DCEP | 96.2% | 93.6% | 92.8% |
+| DSCT | 93.3% | 78.5% | 73.9% |
+| EB_NC | 87.2% | 51.7% | 51.3% |
+| EB_C | 93.6% | 84.5% | 82.9% |
 
 For comparison, the single highest Lomb-Scargle peak alone recovers 63% on
 average. The full period pipeline reaches 92.5% on held-out stars that were
@@ -48,29 +61,22 @@ rows. It is a smoke test, not model selection.
 | Rows scored | Macro-F1 | Balanced accuracy |
 |---|---|---|
 | OGLE originals | 0.976 | 0.976 |
-| ZTF-like copies | 0.943 | 0.943 |
+| ZTF-like copies | 0.946 | 0.946 |
 
-Per-class recall on the ZTF-like copies:
-
-| RRab | RRc | DCEP | DSCT | EB_NC | EB_C |
-|---|---|---|---|---|---|
-| 0.98 | 0.96 | 0.97 | 0.95 | 0.90 | 0.89 |
-
-The main confusions are EB_NC predicted as EB_C (5%) or DSCT (4%), and EB_C
-predicted as DSCT (4%), RRc (3%) or EB_NC (3%).
+(It was 0.943 on the ZTF-like copies before B2/B5.) Per-class results of the
+selected model are in section 2a.
 
 **Feature stability** is the within-class Spearman ρ between a star's
 original and ZTF-like feature values, median over the classes:
 
 - Most stable:
-  - amp_fit 0.96 and amp_p5_95 0.94;
-  - log10_period_base 0.89 and log10_period 0.84;
-  - skew and frac_faint about 0.72–0.75.
-- Least stable, all ρ below 0.4:
-  - from_bls;
-  - odd_log10_p;
-  - the bdip2_* features;
-  - doubled.
+  - amp_fit 0.97 and amp_p5_95 0.95;
+  - log10_period_base 0.92 and log10_period 0.88;
+  - skew 0.83, frac_faint 0.75.
+- Least stable, all ρ below 0.5: from_bls 0.25, bdip2_sep 0.37,
+  odd_log10_p 0.39, doubled 0.40, bdip2_rel 0.44, log_bdip2_snr_base 0.45,
+  log_bdip2_snr 0.49. These are exactly the 7 features left out of the model
+  (B1, section 7).
 
 The unstable ones are the "strength of evidence" statistics, which naturally
 weaken with fewer points.
@@ -82,6 +88,201 @@ Figures in [reports/figures/](reports/figures/):
 - `phase1_feature_stability.png`
 - `phase1_period_amplitude.png`
 - `phase1_baseline_confusion.png`
+
+## 2a. Phase 2 model selection: final (OGLE CV only; features v3, augmentation v5)
+
+`scripts/08_model_selection.py` evaluated 26 configurations:
+- 12 HistGradientBoosting (HGB) settings;
+- 4 random forest;
+- 2 extra trees;
+- 2 RBF-SVM;
+- 2 MLP;
+- 3 logistic regression;
+- 1 kNN.
+
+Each configuration uses 5-fold cross-validation grouped by star, is trained on
+original plus ZTF-like rows, and is selected by mean macro-F1 on the held-out
+**ZTF-like** rows. Model input: the 26 `MODEL_FEATURES` (B1). The full run
+takes about 20 min: 9 min for the 26 configurations and 6 min for
+calibration. Results are cached per configuration and fold, so a rerun on the
+same feature table takes a few minutes.
+
+| Family (best setting) | ZTF-like macro-F1 (± sd over folds) | OGLE macro-F1 | Before B1/B2/B5 |
+|---|---|---|---|
+| **HGB lr=0.05, 31 leaves, l2=1** (selected) | **0.947 ± 0.004** | 0.976 | 0.944 |
+| Random forest | 0.946 ± 0.005 | 0.975 | 0.942 |
+| Extra trees | 0.943 ± 0.003 | 0.974 | 0.939 |
+| MLP 128-64 | 0.941 ± 0.003 | 0.971 | 0.936 |
+| RBF-SVM | 0.941 ± 0.003 | 0.973 | 0.937 |
+| Logistic regression | 0.921 ± 0.005 | 0.960 | 0.917 |
+| kNN (k = 15) | 0.910 ± 0.007 | 0.953 | 0.903 |
+
+- **Choosing among HGB settings is noise.** All 12 are within 0.0012 of each
+  other, less than one fold standard deviation. The winner's CV score is
+  slightly optimistic because the same folds chose it; the honest number will
+  come from the ZTF test set.
+- **The augmentation helps.** Training on OGLE rows only drops ZTF-like
+  macro-F1 to 0.934 ± 0.006, down from 0.947.
+- **Dropping the 7 least-stable features costs nothing.** With all 33 the score
+  is 0.947 ± 0.003, the same as with the 26.
+- **Permutation importance** on the ZTF-like rows:
+  - `log10_period_base` dominates, with a macro-F1 drop of 0.34;
+  - then skew (0.031), `log10_period` (0.015), r21, ls_power, amp_fit and the
+    φ21 terms.
+- **Per-class out-of-fold results on ZTF-like rows** (uncalibrated):
+
+  | | RRab | RRc | DCEP | DSCT | EB_NC | EB_C |
+  |---|---|---|---|---|---|---|
+  | Recall | 0.98 | 0.96 | 0.98 | 0.95 | 0.91 | 0.91 |
+  | F1 | 0.98 | 0.95 | 0.98 | 0.94 | 0.92 | 0.91 |
+
+  The binaries remain the weakest classes.
+
+**Calibration (B3).** `CalibratedClassifierCV(ensemble=True)` inside each
+outer training set: 5 inner folds split by star (`StratifiedGroupKFold`), with
+the calibrators fitted on the inner held-out ZTF-like rows only. Scored on the
+outer held-out ZTF-like rows and chosen by log-loss.
+
+| Method | Log-loss | ECE | Brier | Macro-F1 | Mean confidence | Accuracy |
+|---|---|---|---|---|---|---|
+| none | 0.208 | 0.032 | 0.086 | 0.947 | 0.979 | 0.947 |
+| **temperature** (chosen) | **0.155** | **0.005** | **0.078** | 0.947 | 0.950 | 0.947 |
+| sigmoid | 0.167 | 0.015 | 0.080 | 0.947 | 0.933 | 0.947 |
+| isotonic | 0.172 | 0.013 | 0.081 | 0.947 | 0.936 | 0.947 |
+
+Temperature scaling wins on every calibration metric and doesn't change the
+predictions. Mean confidence (0.950) now matches accuracy (0.947).
+
+**Frozen model (B4).** The final model is the selected HGB with temperature
+scaling, fitted on all 28,647 rows: `models/classifier.joblib`.
+`models/classifier.json` records:
+- config, calibration method and per-method calibration scores;
+- the feature list and the features not used;
+- features, augmentation and period-parameter versions;
+- training-data md5, seed and CV scores;
+- the git commit it was trained from, and `frozen: true`.
+
+`12_evaluate_test.py` refuses any model that isn't frozen.
+
+Files:
+- Report: [reports/phase2_model_selection.md](reports/phase2_model_selection.md)
+  and `reports/phase2_cv_results.csv`.
+- Figures:
+  - `phase2_model_comparison.png`
+  - `phase2_confusion_ztf_like.png`
+  - `phase2_permutation_importance.png`
+  - `phase2_calibration.png`
+
+## 2b. ZTF test-set builder: state
+
+- **Candidates** (`09_ztf_candidates.py`, about 1 min).
+  - Source: VSX through VizieR. The CDS and CfA servers were down, so it uses
+    the IDIA mirror; every response is validated.
+  - Constraints: exact type codes, V=0, dec > −30°, a period that is not
+    flagged uncertain, and magnitude at maximum 13.5–18.5.
+  - **Leakage veto:** 1,154 VSX stars within 2″ of a training star were
+    removed. `test_exclusion.parquet` removed none beyond those.
+  - Pool: up to 2,000 per class in a fixed seed-441 draw order. DCEP has only
+    991.
+  - Label sources differ by class:
+
+    | Class | Most common VSX label sources in the first 150 |
+    |---|---|
+    | DSCT, EB_C, EB_NC | ZTF (Chen+ 2020 periodic catalog, typed from ZTF data) |
+    | RRab, RRc | PS1 and Gaia |
+    | DCEP | mixed |
+
+    Labels typed from ZTF data are another reason the hand vetting matters.
+- **Light curves and vetting pages** (`10_ztf_fetch.py`). Downloads come from
+  IRSA with 4 concurrent requests, cached in `data/raw/ztf/lc/` (222 MB). Batch
+  1 is 150 per class, 900 stars, fetched in 37 min with no failed downloads.
+
+  | | RRab | RRc | DCEP | DSCT | EB_NC | EB_C |
+  |---|---|---|---|---|---|---|
+  | With ≥ 30 clean r points (to vet) | 111 | 111 | 135 | 145 | 143 | 148 |
+  | Median clean points | 497 | 540 | 978 | 943 | 956 | 939 |
+  | 10th percentile of points | 132 | 104 | 115 | 446 | 388 | 438 |
+
+  - The other 107 stars were auto-rejected for too few points. Most are RR
+    Lyrae (39 per class), which are mostly faint PS1 and Gaia discoveries.
+  - The median baseline is about 2,700 d for every class.
+  - **Real ZTF light curves are much richer than the ZTF-like copies:** a
+    median of about 500–980 points over about 2,700 d, against 60–400 points
+    over 900–1,800 d. B2 widened the copies (section 8) using a separate
+    cadence reference set (below).
+  - RRab and RRc have only 111 stars each to vet. Reaching about 100 accepted
+    would take about 90% acceptance, so they will probably need extending
+    (`--n-per-class 250`).
+  - **Dense nights, a second domain mismatch.** About half of all ZTF points
+    come from nights with several observations, from the high-cadence
+    programs.
+    - The densest night typically holds 50–130 points, about 12% of a light
+      curve.
+    - In 151 of 793 stars, one night holds more than 20% of the points.
+
+    Training never sees this: OGLE has about one point per night, and the
+    augmentation enforces at most one. Point-weighted statistics (skew,
+    kurtosis, amp_p5_95, beyond1std, stetson_k, the Fourier fits) were then
+    dominated by the phases covered that night. **Fixed by B5:** since
+    features v3 each night counts once (section 7).
+  - 16 candidates carry OGLE names (e.g. OGLE-BLG-RRLYR-…, typed by OGLE). They
+    are not training stars (the 2″ veto passed; training is disk-only), but
+    their labels come from OGLE. The `source` column allows reporting them
+    separately.
+  - Vetting pages: `data/interim/ztf_vetting/<label>.html`, one per class,
+    with criteria at the top. Keys: **a** accept, **r** reject, **u** unsure.
+    Notes can be typed per star. Decisions persist in the browser; **Export
+    CSV** writes `decisions_<label>.csv`, which goes into
+    `data/interim/ztf_vetting/`.
+  - The vetting plots show only the raw light curve and folds at the VSX
+    period and twice it. They deliberately show **nothing from our pipeline
+    or model**, so vetting can't favour stars our method already handles.
+  - Stars with fewer than 30 clean points are auto-rejected.
+- **Cadence reference set** (`13_ztf_cadence_reference.py`, B2). The last
+  100 candidates per class in draw order (`ztf.reference_mask`: draw_rank
+  1,900–1,999, or 891–990 for DCEP) are a separate set used **only for their
+  observation times**: no magnitudes, labels or features. They can never become
+  test stars: `10_ztf_fetch.py` refuses to fetch any of them for vetting, and
+  `13` refuses if any of them is in `sheet.csv`. 600 fetched, 520 usable
+  (≥ 30 points). Light curves are cached in `data/raw/ztf/ref_lc/`; the
+  statistics are in `data/interim/ztf_cadence_reference.parquet` and the
+  times in `ztf_cadence_reference_times.parquet`.
+
+  | Percentile | 5% | 10% | 25% | 50% | 75% | 90% | 95% |
+  |---|---|---|---|---|---|---|---|
+  | Distinct nights | 48 | 110 | 329 | 537 | 667 | 738 | 760 |
+  | Baseline (d) | 2,152 | 2,569 | 2,680 | 2,732 | 2,751 | 2,753 | 2,762 |
+  | Share of points on the densest night | 0.7% | 0.8% | 3% | 12% | 17% | 27% | 32% |
+
+  Median nights by class: RRab 223, RRc 341, DCEP 567, DSCT 564, EB_C 569,
+  EB_NC 602. Figure: `reports/figures/cadence_reference.png` (ZTF vs OGLE vs
+  the current copies).
+- **Dense-night check** (`14_dense_night_check.py --compare-rev 6439a03`,
+  B5 diagnostic): 120 synthetic stars (OGLE templates sampled at real
+  reference-star times, 0.02 mag noise), features from all points vs one
+  point per night, shift in units of the OGLE IQR.
+  - Median shift over model features: 0.024 → 0.011 (features v2 → v3); 90th
+    percentile 0.266 → 0.091.
+  - stetson_k 0.133 → 0.020, skew 0.120 → 0.011, bic_gap 0.125 → 0.019,
+    beyond1std 0.121 → 0.025, kurtosis 0.104 → 0.013.
+  - ls_power is unchanged (0.030) because the period search uses all points
+    by design.
+
+  Report: `reports/dense_night_check.md`.
+- **`11_ztf_features.py`**:
+  - merges the sheet with the exported decisions;
+  - re-checks the 2″ leakage veto;
+  - computes `extract_features` for accepted stars into
+    `data/processed/ztf_features.parquet`;
+  - never loads a model.
+- **`12_evaluate_test.py`**:
+  - requires `--confirm "<reason>"`;
+  - refuses on a feature-version, feature-list or training-data mismatch,
+    and refuses a model whose `classifier.json` is not `frozen` (B4);
+  - **appends to `reports/test_runs.log` before printing any metric**;
+  - writes `reports/test_run_<timestamp>.md` and a confusion figure.
+
+  **It has never been run.**
 
 ---
 
@@ -98,8 +299,8 @@ Figures in [reports/figures/](reports/figures/):
 - Run everything with `.venv/Scripts/python -I ...`. The `-I` flag isolates
   the interpreter from the current directory; the package is found because it
   is installed.
-- Tests: `.venv/Scripts/python -I -m pytest -q`. There are 17 tests, they take
-  about 20 s and all pass.
+- Tests: `.venv/Scripts/python -I -m pytest -q`. There are 27 tests, they take
+  about 30 s and all pass.
 - `tabulate` is not installed, so use `to_string()` instead of
   `to_markdown()`.
 - `nifty-ls` (a faster Lomb-Scargle) could not be installed because the
@@ -113,9 +314,16 @@ Figures in [reports/figures/](reports/figures/):
 | `scripts/02_check_periods.py [--tune] [--from-cache] [--n-jobs 12]` | Evaluates (and optionally grid-tunes) the period pipeline on 300 tune and 300 eval stars per class | about 40 min; seconds with `--from-cache` | `data/interim/period_candidates.parquet`, `reports/period_check_run.log`, `period_fix_*.png` |
 | `scripts/03_sample_ogle.py` | Draws the training sample (1,600 per class, at least 30 points, seed 441) | download-bound the first time | `data/interim/ogle_sample.parquet` |
 | `scripts/04_vsx_overlap.py [--cache-only]` | Cross-matches ZTF-sky training stars with VSX through the AAVSO API (leakage guard) | about 1.5 h for the remaining stars at 2 s per request | `data/interim/test_exclusion.parquet`, `reports/vsx_overlap.log` |
-| `scripts/05_build_features.py [--n-aug 2] [--n-jobs 16]` | Features for every sample star: original plus 2 ZTF-like copies | about 1 h; cached per star | `data/processed/ogle_features.parquet` |
+| `scripts/05_build_features.py [--n-aug 2] [--n-jobs 16]` | Features for every sample star: original plus 2 ZTF-like copies | about 2.2 h on 16 workers (v3); cached per star | `data/processed/ogle_features.parquet` |
 | `scripts/06_feature_report.py` | Period recovery, feature stability, sanity baseline | a few minutes | `reports/phase1_summary.md`, `phase1_*.png` |
 | `scripts/07_augmentation_figure.py [--out PATH]` | 2×2 illustration: OGLE original vs ZTF-like copy | seconds | `reports/figures/phase1_augmentation_example.png` |
+| `scripts/08_model_selection.py [--quick] [--n-jobs 12]` | Phase 2: candidate models on OGLE CV, ablations, permutation importance, calibration, final model (frozen only on a clean git tree) | about 20 min (cached per config and fold) | `reports/phase2_*`, `models/classifier.{joblib,json}` |
+| `scripts/09_ztf_candidates.py [--pool 2000]` | ZTF test step 1: VSX candidates by type, leakage veto, seeded draw | about 1 min | `data/interim/ztf_candidates.parquet` |
+| `scripts/10_ztf_fetch.py [--n-per-class 150] [--n-jobs 4]` | ZTF test step 2: download r-band light curves, vetting plots, pages and sheet | about 35 min per 900 stars | `data/interim/ztf_vetting/` |
+| `scripts/11_ztf_features.py` | ZTF test step 3: features for accepted stars (no model, no metrics) | minutes | `data/processed/ztf_features.parquet` |
+| `scripts/12_evaluate_test.py --confirm "<reason>"` | Final test evaluation; logs every run | seconds | `reports/test_runs.log`, `reports/test_run_*.md` |
+| `scripts/13_ztf_cadence_reference.py [--n-jobs 4]` | B2: ZTF cadence of the reference set (times only, never test stars) | download-bound the first time; seconds from cache | `data/interim/ztf_cadence_reference*.parquet`, `reports/figures/cadence_reference.png` |
+| `scripts/14_dense_night_check.py [--per-class 20] [--compare-rev REV]` | B5 diagnostic: feature shift from dense nights on synthetic stars | about 2 min | `reports/dense_night_check.md` |
 
 ---
 
@@ -139,15 +347,24 @@ src/varstar/
   period.py              period search (section 6)
   features.py            THE feature function, extract_features (section 7)
   augment.py             ZTF-like degradation for training augmentation (section 8)
-scripts/01..06           pipeline (section 3)
+  cadence.py             night definition (day boundary in the largest time-of-day gap),
+                         night_index, night_weights (1 / points that night)
+  plotstyle.py           shared figure palette/style and confusion-matrix figure
+  vsx.py                 bulk VSX queries via VizieR mirrors, validated (raises on DB errors)
+  ztf.py                 IRSA ZTF light-curve download (cached) and reader (r band, catflags=0,
+                         best-sampled ZTF object); reference_mask (cadence reference set)
+scripts/01..14           pipeline (section 3)
 tests/
   test_period.py         synthetic sinusoid, sawtooth pulsator, contact binary, detached binary
   test_features.py       names/finite, time+mag offset invariance, determinism, NaN handling,
                          augmentation determinism and window regressions, Fourier-gap regression,
                          contact-binary shape
   test_ogle_readme.py    README byte-table parser
+  test_ztf_vsx.py        VSX TSV parser (incl. DB-error and truncation), ZTF reader
+  test_cadence.py        night definition, night weights, weighted quantile, MODEL_FEATURES,
+                         dense-night robustness of the features
 app/                     empty (Streamlit app is a later phase)
-models/                  empty
+models/                  frozen, calibrated classifier.joblib + classifier.json (section 2a)
 data/raw/                downloads, git-ignored (OGLE tarballs and .dat files, VSX JSON)
 data/interim/            catalogs, sample, candidate cache, exclusion list, per-star feature caches
 data/processed/          ogle_features.parquet
@@ -323,7 +540,30 @@ parameter automatically invalidates the feature cache.
 
 `extract_features(t, mag, err) -> dict[name, float]` is the **only** feature
 function. It is used for train, test and the app. There are 33 features
-(`FEATURE_NAMES`); all are NaN when fewer than 20 points survive cleaning.
+(`FEATURE_NAMES`); all are NaN when fewer than 20 points or fewer than 20
+distinct nights (`MIN_NIGHTS`) survive cleaning.
+
+**Model input (B1).** The model uses `MODEL_FEATURES`, 26 of the 33.
+`UNSTABLE_FEATURES` holds the 7 left out: from_bls, odd_log10_p,
+log_bdip2_snr_base, bdip2_sep, doubled, bdip2_rel, log_bdip2_snr.
+`extract_features` still computes all 33, so the table and the ablation keep
+them.
+
+**Night weighting (B5, since v3).** Each night counts once. The period search
+(`find_period`) still uses every point, unweighted. Everything after it uses
+night weights `w = 1 / (points that night)`, which sum to the number of nights:
+- Fourier fits: weights `sw·√w`, and BIC, the K limits and the odd F-test use
+  n_eff = number of nights (`candidate_stats(..., w)`, `fit_fourier`);
+- the binned dips use weighted medians, and their counts are nights per bin;
+- bic_gap is recomputed night-weighted against `PeriodResult.alt_period`, the
+  runner-up candidate;
+- amp_p5_95 uses `period.wquantile`; mean, sd, skew, kurtosis, beyond1std,
+  stetson_k and resid_frac are weighted.
+
+For a light curve with one point per night (all OGLE rows and copies) v3
+equals v2 to machine precision; only dense-night light curves (ZTF, the app)
+change. Nights come from `varstar.cadence`: 1-day bins with the boundary in
+the middle of the largest time-of-day gap, so they follow the site, not UTC.
 
 | Group | Features |
 |---|---|
@@ -341,7 +581,7 @@ Design rules, enforced by tests where possible:
 - **Invariant** to time-origin and magnitude-zero-point shifts (tested to
   1e-4), and deterministic.
 
-`FEATURES_VERSION = "2"`. Bump it whenever feature or period code changes:
+`FEATURES_VERSION = "3"`. Bump it whenever feature or period code changes:
 it's part of the cache key.
 
 ## 8. ZTF-like augmentation (`src/varstar/augment.py`)
@@ -350,24 +590,31 @@ it's part of the cache key.
 training label (allowed for training augmentation only; never applied to test
 data).
 
-1. **Window.** A random baseline window of 900–1800 d. The window is anchored
-   on an observation, as its first or its last night, and must contain at
-   least 60 distinct nights; if none does, the fullest window is taken.
+1. **Window.** A random baseline window of 2,150–2,760 d (`WINDOW_D`, the
+   5th–95th percentile ZTF reference baseline). The window is anchored on an
+   observation, as its first or its last night, and must contain at least 50
+   distinct nights (`varstar.cadence.night_index`); if none does, the fullest
+   window is taken.
 2. **Cadence.** At most 1 point per night (randomly chosen), then a random
-   subset of nights with N log-uniform in 60–400.
+   subset of nights with N log-uniform in 50–760 (`N_POINTS`, the 5th–95th
+   percentile ZTF reference nights), capped by the nights OGLE has in the
+   window.
 3. **Amplitude, I → r.** The light curve is stretched about its median:
    pulsators by U(1.15, 1.45), binaries by U(0.95, 1.10).
 4. **Noise.** Target scatter σ is log-uniform in 0.01–0.08 mag. Noise is added
    in quadrature where OGLE errors are smaller, and the error bars are updated.
 
 The generator is deterministic per (star, copy):
-`default_rng([441, crc32(id), k])`. `AUGMENT_VERSION = "4"` is part of the
-feature cache key.
+`default_rng([441, crc32(id), k])`. `AUGMENT_VERSION = "5"` is part of the
+feature cache key. (v4 used 900–1,800 d and 60–400 nights.)
 
-Known limitation: the copies cannot have more nights than OGLE has (median
-about 150), while many real ZTF light curves have 300 or more epochs. The
-augmentation is therefore harsher than real ZTF, which is why EB_NC
-recovery on copies is only 51%.
+Known limitation, still there after B2: the copies cannot have more nights
+than OGLE has (median about 120–180 per class), while the median real ZTF light
+curve has 537 nights. The copies now cover the ZTF baseline wherever OGLE
+does (DCEP and EB; the RR Lyrae and DSCT fields span only about 1,300–1,600 d),
+but their night counts sit around 50–300 (see `cadence_reference.png`). The
+augmentation is therefore still harsher than real ZTF, which is why EB_NC
+recovery on copies is only 52%.
 
 ### Feature table (`data/processed/ogle_features.parquet`)
 
@@ -378,11 +625,12 @@ recovery on copies is only 51%.
   period" rule.
 - `fold` is a 5-fold StratifiedKFold assigned **per star** (seed 441). All
   three versions of a star share a fold, so copies never leak across folds.
-- Per-star cache: `data/interim/features_v2_aug4_878254d6/{id}.parquet`.
+- Per-star cache: `data/interim/features_v3_aug5_878254d6/{id}.parquet`.
   These older cache folders are obsolete and can be deleted:
   - `features_v1_878254d6`
   - `features_v1_aug2_878254d6`
   - `features_v2_aug3_878254d6`
+  - `features_v2_aug4_878254d6`
 
 ---
 
@@ -438,6 +686,33 @@ augmentation in Phase 1, and running the VSX check)
   and `data/interim/period_candidates_pre_excursion.parquet` hold the
   pre-guard period check.
 
+**Phase 2 and ZTF scaffold** (after the first commit `6439a03`)
+- Applied your decisions: the CLAUDE.md rule was reworded, the VSX check is
+  left unfinished, the branch was renamed to `main` and the first commit was
+  made.
+- Added `07_augmentation_figure.py`. It reproduces your figure; your PNG was
+  kept as it is.
+- Model selection (`08`): preliminary results in section 2a.
+- ZTF builder (`09`–`12`, plus `vsx.py` and `ztf.py`) scaffolded and tested
+  offline (5 new tests); state in section 2b.
+
+**Track B: finishing Phase 2** (2026-11-24/25, your decisions in section 10,
+item 5)
+- B2: drew the cadence reference set and fetched its times with `13`. The
+  first download was cut off at the end of a session (289 of 600). The rerun
+  finished with no failures, but the orphaned first process then crashed on a
+  `.part` rename race. All 600 files were verified afterwards. New ranges in
+  `augment.py` (v5).
+- B5: `cadence.py` (nights), weighted statistics in `period.py`, and night
+  weighting in `features.py` (v3). Checked with `14` (section 2b) and 5 new
+  tests.
+- Rebuilt the feature table (2.2 h; 0 empty rows, down from 4) and reran `06`
+  (section 2).
+- B1 and B3 in `08`; B4 freeze logic in `08` and `12`. Full `08` run (section
+  2a), commit, then a rerun of `08` on the clean tree to freeze the model.
+- The earlier `phase2_model_selection.md` (features v2) was overwritten; its
+  numbers are kept in the "Before" column of section 2a.
+
 ---
 
 ## 10. Decisions taken on the open items (2026-11-24)
@@ -463,33 +738,63 @@ augmentation in Phase 1, and running the VSX check)
    was made outside the pipeline. `scripts/07_augmentation_figure.py` now
    reproduces it; pass `--out` to write elsewhere. The fold uses the catalog
    period, for display only.
+5. **Track B decisions** (2026-11-24):
+   - B1 yes: a model feature list without the 7 unstable features;
+     `extract_features` unchanged.
+   - B2 yes: a separate cadence-only reference set, widening `N_POINTS` and
+     `WINDOW_D` within what OGLE allows.
+   - B5 option a: equal weight per night in the distribution statistics and
+     Fourier fits; the period search still uses all points.
+   - B2 and B5 in one version bump and one rebuild; then B3 calibration and the
+     B4 freeze.
+   - Don't run `12_evaluate_test.py`.
 
-## 11. Suggested next steps (Phase 2 onwards)
+   Committed, along with the cadence reference data, the vetting sheet and
+   the frozen model:
+   - `ztf_candidates.parquet`
+   - `ztf_vetting/`
+   - `ztf_cadence_reference*.parquet`
 
-1. **Model selection, OGLE cross-validation only.** Use the `fold` column and
-   never split rows of one star.
-   - Score on ZTF-like rows, which are the proxy for the test domain, and also
-     report OGLE rows. Metrics: macro-F1, balanced accuracy, confusion matrix.
-   - Candidate models: HistGradientBoosting (handles NaN natively), random
-     forest, logistic regression on imputed and scaled features.
-   - Seed 441 everywhere.
-2. **Check reliance on unstable features.** Compare against an ablation without
-   the low-ρ evidence features (from_bls, odd_log10_p, bdip2_*, doubled), and
-   use permutation importance computed on the ZTF-like rows.
-3. **Consider calibrating probabilities.** The app will show class
-   probabilities.
-4. **ZTF test-set builder** (new script):
-   - select VSX stars with exact types for the six classes and dec > −30°;
-   - apply the 2″ veto against all 9,549 training positions plus
-     `test_exclusion.parquet`;
-   - download ZTF r-band light curves (cached) and hand-vet;
-   - extract features with the same `extract_features`.
-5. **Final test evaluation.** Run it once, with the chosen model frozen. Append
-   every test run to `reports/test_runs.log` (date, model, git hash,
-   metrics). Never tune on it.
-6. **Streamlit app** in `app/`: upload (t, mag, err), call `extract_features`,
-   load the model from `models/`, show a folded light curve and class
-   probabilities.
+## 11. Plan: what's next
+
+There are two tracks: hand vetting (you) and finishing Phase 2 (code). They
+meet at a single, logged test evaluation. Everything in track B must be
+settled **before** anyone runs `12_evaluate_test.py`.
+
+**Track A: hand vetting (the long pole)**
+1. When the download finishes, open `data/interim/ztf_vetting/<label>.html`
+   and vet batch 1 (150 per class). Export each page's CSV into
+   `data/interim/ztf_vetting/`.
+2. Target about 100 accepted stars per class. If a class falls short, extend
+   it with `10_ztf_fetch.py --n-per-class 250`. Earlier decisions are kept,
+   and the draw order is fixed, so the extension is unbiased.
+3. Commit `sheet.csv` and the `decisions_*.csv` files as vetting progresses.
+
+**Track B: finish Phase 2: DONE** (2026-11-25; results in section 2a). The
+model is frozen. Any change to `features.py`, `period.py`, `augment.py` or `08`
+from here on means a rebuild, a new freeze, and saying so in the write-up.
+For reference, the steps were:
+
+| Step | What | Decision needed from you? |
+|---|---|---|
+| B1 | Drop the 7 least-stable evidence features from the model input. CV is equal, and the model gets less exposure to features that shift with sampling. Implement as a model feature list; `extract_features` keeps computing them. | Yes (recommended) |
+| B2 | Make the augmentation more ZTF-like. Real ZTF has more points and a longer baseline than the copies (section 2b). Measure ZTF cadence on a **separate reference set** of candidates that will never be test stars (e.g. draw_rank 1,500–1,599, cadence only, no labels or features). Then widen `N_POINTS` and `WINDOW_D`, bounded by what OGLE provides. Bump `AUGMENT_VERSION`, rebuild features (about 1 h) and rerun `08`. | Yes |
+| B5 | Make features insensitive to dense nights (section 2b). Option a: weight each night equally in the distribution statistics and Fourier fits inside `extract_features`, while the period search still uses every point. Option b: add dense nights to the augmentation. Option a fixes the cause and also protects the app. Either needs a version bump, a feature rebuild (about 1 h) and a rerun of `08`. Do it together with B2, so there's one rebuild. | Yes (recommend a) |
+| B3 | Calibrate probabilities: `CalibratedClassifierCV` (sigmoid vs isotonic) inside the per-star folds; pick by expected calibration error and log-loss on ZTF-like rows. Needed for the app. | No |
+| B4 | Freeze the model: final `08` run, then commit `models/classifier.{joblib,json}` with its git hash. | No |
+
+**Then: test and app**
+1. `11_ztf_features.py`, then **one** run of
+   `12_evaluate_test.py --confirm "final evaluation of frozen model <hash>"`.
+   Any later run is also logged and must be reported, never used for tuning.
+2. Streamlit app in `app/`:
+   - takes an upload of (t, mag, err);
+   - runs `extract_features`;
+   - loads the frozen, calibrated model;
+   - shows the folded light curve at the found period and the class
+     probabilities.
+3. Write-up: Phase 1 and 2 reports, the test run report, and the ablations
+   (augmentation, unstable features).
 
 ## 12. Gotchas
 
@@ -503,4 +808,19 @@ augmentation in Phase 1, and running the VSX check)
 - The OGLE ecl tarball is 929 MB, so the first run of `03` is slow. Later runs
   hit the cache.
 - AAVSO VSX rate-limits aggressive clients. Keep at least 2 s between requests.
-- Never send anything but public OGLE coordinates to external services.
+- VizieR mirrors can answer HTTP 200 with a database-error INFO block and no
+  rows. `varstar.vsx` raises on that; never trust an empty VizieR result
+  without checking. In Nov 2026 only the IDIA mirror worked from here.
+- Keep IRSA requests polite: at most 4 concurrent, a 1 s pause each.
+- Never send anything but public catalog coordinates (OGLE and VSX stars) and
+  catalog constraints to external services.
+- Tests: there are 27 (17 core, 5 for VSX/ZTF, 5 for nights and weighting),
+  all offline.
+- A download script left running from an earlier session can race a rerun on
+  the same cache (a `.part` rename failed with WinError 32 once). Check that no
+  old python process is still running before restarting a download.
+- `05` takes over 2 h since v3 on 16 workers. Never edit `features.py`,
+  `period.py` or `augment.py` without being ready to rebuild.
+- `classifier.json` records `frozen: true` only when `08` ran on a clean git
+  tree. To refreeze after a change: commit, then rerun `08` (cached, fast), then
+  commit the model.

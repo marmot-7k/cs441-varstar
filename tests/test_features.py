@@ -4,7 +4,8 @@ import numpy as np
 import pytest
 
 from test_period import _contact_binary, _noisy, _sampling, _sawtooth_pulsator
-from varstar.augment import rng_for, ztf_like
+from varstar.augment import N_POINTS, rng_for, ztf_like
+from varstar.cadence import night_index
 from varstar.features import FEATURE_NAMES, extract_features
 
 
@@ -52,7 +53,7 @@ def test_ztf_window_never_lands_in_a_gap():
     err = np.full(t.size, 0.01)
     for k in range(50):
         ta, _, _ = ztf_like(t, mag, err, "RRab", rng_for("GAP", k))
-        assert len(ta) >= 60
+        assert len(ta) >= N_POINTS[0]
 
 
 def test_ztf_window_has_enough_nights_when_ogle_has_many_points_per_night():
@@ -63,7 +64,7 @@ def test_ztf_window_has_enough_nights_when_ogle_has_many_points_per_night():
     err = np.full(t.size, 0.01)
     for k in range(30):
         ta, _, _ = ztf_like(t, mag, err, "RRab", rng_for("DENSE", k))
-        assert len(ta) >= 60
+        assert len(ta) >= N_POINTS[0]
 
 
 def test_ztf_window_can_end_on_the_last_season():
@@ -74,7 +75,7 @@ def test_ztf_window_can_end_on_the_last_season():
     err = np.full(t.size, 0.01)
     for k in range(30):
         ta, _, _ = ztf_like(t, mag, err, "RRab", rng_for("LATE", k))
-        assert len(ta) >= 60
+        assert len(ta) >= N_POINTS[0]
 
 
 def test_fourier_fit_is_not_free_inside_phase_gaps():
@@ -107,5 +108,5 @@ def test_ztf_like_is_deterministic_and_degrades(pulsator):
     assert all(np.array_equal(x, y) for x, y in zip(a, b))
     assert not np.array_equal(a[0], c[0]) or not np.array_equal(a[1], c[1])
     ta, ma, ea = a
-    assert len(ta) <= len(t) and len(np.unique(np.floor(ta))) == len(ta)   # <= 1 point per night
+    assert len(ta) <= len(t) and len(np.unique(night_index(ta))) == len(ta)   # <= 1 point per night
     assert np.all(ea >= np.interp(ta, t, err) - 1e-12)                      # errors never shrink

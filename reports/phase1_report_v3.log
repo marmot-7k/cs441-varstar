@@ -1,0 +1,22 @@
+﻿       OGLE original  ZTF-like
+label                         
+RRab           0.979     0.957
+RRc            0.928     0.878
+DCEP           0.962     0.936
+DSCT           0.933     0.785
+EB_NC          0.872     0.517
+EB_C           0.936     0.845
+
+least stable features:
+from_bls              0.249
+bdip2_sep             0.367
+odd_log10_p           0.392
+doubled               0.400
+bdip2_rel             0.442
+log_bdip2_snr_base    0.454
+log_bdip2_snr         0.490
+r31                   0.500
+baseline OGLE original: macro-F1 0.976, balanced acc 0.976
+baseline ZTF-like: macro-F1 0.946, balanced acc 0.946
+
+wrote C:\Users\willi\Desktop\CS441\reports\phase1_summary.md and figures in C:\Users\willi\Desktop\CS441\reports\figures

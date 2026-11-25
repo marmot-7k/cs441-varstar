@@ -18,6 +18,14 @@ Design principles
   no cadence-sensitive statistics (e.g. von Neumann eta). Phases are encoded as
   (cos, sin) so 0 and 2 pi coincide.
 * **Invariant** to a shift of the time origin and of the magnitude zero point.
+* **Each night counts once** (since version 3). ZTF high-cadence programs put
+  tens to hundreds of points on single nights, covering a narrow phase range;
+  OGLE (training) has about one point per night. The period search uses every
+  point, but every statistic computed after it (Fourier and shape fits,
+  doubling evidence, binned dips, amplitude percentiles, moments, Stetson K)
+  weights each night equally (varstar.cadence.night_weights) and uses the
+  number of nights as the effective number of points. With one point per
+  night this is identical to the unweighted statistics.
 
 Known domain-shift risk: amplitudes of pulsators are larger in ZTF r than in
 OGLE I, while eclipse depths are nearly colour-independent. Amplitude features
@@ -28,12 +36,13 @@ amplitudes are rescaled (varstar.augment).
 from __future__ import annotations
 
 import numpy as np
-from scipy import stats
 
 from varstar import period as per
+from varstar.cadence import night_weights
 
-FEATURES_VERSION = "2"
+FEATURES_VERSION = "3"
 MIN_POINTS = 20           # fewer usable points -> all features NaN
+MIN_NIGHTS = 20           # fewer distinct nights -> all features NaN
 
 ODD_LOG10_P_FLOOR = -50.0
 BIC_GAP_CAP = 200.0
@@ -51,6 +60,12 @@ FEATURE_NAMES: tuple[str, ...] = (
     # amplitude and period-free distribution statistics
     "amp_fit", "amp_p5_95", "resid_frac", "skew", "kurtosis", "beyond1std", "stetson_k",
 )
+
+# B1: computed by extract_features (kept for diagnostics) but NOT given to the model.
+# Phase 1 stability report: within-class Spearman rho (original vs ZTF-like) < 0.4.
+UNSTABLE_FEATURES: tuple[str, ...] = ("from_bls", "odd_log10_p", "log_bdip2_snr_base", "bdip2_sep",
+                                      "doubled", "bdip2_rel", "log_bdip2_snr")
+MODEL_FEATURES: tuple[str, ...] = tuple(f for f in FEATURE_NAMES if f not in UNSTABLE_FEATURES)
 
 
 def _nan_features() -> dict[str, float]:
@@ -75,12 +90,22 @@ def _shape_block(st: dict, suffix: str = "", full: bool = True) -> dict[str, flo
     return out
 
 
-def _stetson_k(y: np.ndarray, e: np.ndarray) -> float:
-    n = len(y)
-    w = 1.0 / e**2
-    mean = np.sum(w * y) / np.sum(w)
-    delta = np.sqrt(n / (n - 1.0)) * (y - mean) / e
-    return float(np.mean(np.abs(delta)) / np.sqrt(np.mean(delta**2)))
+def _stetson_k(y: np.ndarray, e: np.ndarray, w: np.ndarray) -> float:
+    """Stetson K with night weights (the sqrt(n / (n - 1)) factor cancels in the ratio)."""
+    mean = np.sum(w * y / e**2) / np.sum(w / e**2)
+    delta = (y - mean) / e
+    return float(np.average(np.abs(delta), weights=w) / np.sqrt(np.average(delta**2, weights=w)))
+
+
+def _moments(y: np.ndarray, w: np.ndarray) -> tuple[float, float, float, float]:
+    """Night-weighted mean, sd, skewness, excess kurtosis (population; = scipy's for equal weights)."""
+    m = np.average(y, weights=w)
+    d = y - m
+    sd = float(np.sqrt(np.average(d**2, weights=w)))
+    if sd <= 0:
+        return float(m), 0.0, float("nan"), float("nan")
+    return (float(m), sd, float(np.average(d**3, weights=w) / sd**3),
+            float(np.average(d**4, weights=w) / sd**4 - 3.0))
 
 
 def extract_features(t, mag, err) -> dict[str, float]:
@@ -91,12 +116,24 @@ def extract_features(t, mag, err) -> dict[str, float]:
     tc, y, sw = per.clean(t, mag, err)
     if len(tc) < MIN_POINTS:
         return _nan_features()
+    w = night_weights(tc)                       # 1 / points on that night
+    n_nights = float(np.sum(w))
+    if n_nights < MIN_NIGHTS:
+        return _nan_features()
 
+    # period search: every point, unweighted by night
     res = per.find_period(t, mag, err)
     P, Pb = res.period, res.period_base
 
-    base_stats = {c: getattr(res, c) for c in per.STAT_COLUMNS}
-    final_stats = per.candidate_stats(tc, y, sw, P) if res.doubled else base_stats
+    # everything below: each night counts once
+    base_stats = per.candidate_stats(tc, y, sw, Pb, w)
+    final_stats = per.candidate_stats(tc, y, sw, P, w) if res.doubled else base_stats
+    swn = sw * np.sqrt(w)
+    if np.isfinite(res.alt_period):
+        bic_gap = per.fit_fourier(tc, y, swn, res.alt_period, n_nights)[0] - base_stats["bic"]
+        bic_gap = float(np.clip(bic_gap, 0.0, BIC_GAP_CAP))
+    else:
+        bic_gap = BIC_GAP_CAP
 
     f: dict[str, float] = {
         "log10_period": np.log10(P),
@@ -104,15 +141,15 @@ def extract_features(t, mag, err) -> dict[str, float]:
         "doubled": float(res.doubled),
         "from_bls": float(res.selected_source == "bls"),
         "ls_power": res.ls_power,
-        "bic_gap": float(np.clip(res.bic_gap, 0.0, BIC_GAP_CAP)) if np.isfinite(res.bic_gap) else BIC_GAP_CAP,
-        "odd_log10_p": max(res.odd_log10_p, ODD_LOG10_P_FLOOR),
-        "odd_amp_ratio": res.odd_amp_ratio,
+        "bic_gap": bic_gap,
+        "odd_log10_p": max(base_stats["odd_log10_p"], ODD_LOG10_P_FLOOR),
+        "odd_amp_ratio": base_stats["odd_amp_ratio"],
     }
     f.update(_shape_block(final_stats))
     f.update(_shape_block(base_stats, suffix="_base", full=False))
 
     # amplitude and residuals from the best-BIC Fourier fit at the adopted period
-    _, K, coef = per.fit_fourier(tc, y, sw, P)
+    _, K, coef = per.fit_fourier(tc, y, swn, P, n_nights)
     A, phi = per.amp_phase(coef)
     th = np.linspace(0, 2 * np.pi, per.SHAPE_GRID, endpoint=False)
     k = np.arange(1, len(A) + 1)[:, None]
@@ -120,16 +157,16 @@ def extract_features(t, mag, err) -> dict[str, float]:
     amp_fit = float(np.ptp(model_curve))
     X = per.design(tc, P, range(1, K + 1))
     resid = y - X @ coef
-    p5, p95 = np.percentile(y, [5, 95])
-    sd = np.std(y)
-    e = 1.0 / sw
+    _, resid_sd, _, _ = _moments(resid, w)
+    p5, p95 = per.wquantile(y, w, [0.05, 0.95])
+    mean, sd, skew, kurt = _moments(y, w)
     f.update({
         "amp_fit": amp_fit,
         "amp_p5_95": float(p95 - p5),
-        "resid_frac": float(np.std(resid) / amp_fit) if amp_fit > 0 else float("nan"),
-        "skew": float(stats.skew(y)),
-        "kurtosis": float(stats.kurtosis(y)),
-        "beyond1std": float(np.mean(np.abs(y - y.mean()) > sd)) if sd > 0 else 0.0,
-        "stetson_k": _stetson_k(y, e),
+        "resid_frac": float(resid_sd / amp_fit) if amp_fit > 0 else float("nan"),
+        "skew": skew,
+        "kurtosis": kurt,
+        "beyond1std": float(np.average(np.abs(y - mean) > sd, weights=w)) if sd > 0 else 0.0,
+        "stetson_k": _stetson_k(y, 1.0 / sw, w),
     })
     return {k: float(f[k]) for k in FEATURE_NAMES}

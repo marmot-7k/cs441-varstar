@@ -1,0 +1,80 @@
+9549 stars, 28647 rows, 26 model features (of 33), folds [0, 1, 2, 3, 4]; cache data\interim\model_selection\6679683d21
+[Parallel(n_jobs=12)]: Using backend LokyBackend with 12 concurrent workers.
+[Parallel(n_jobs=12)]: Done  48 tasks      | elapsed:  4.0min
+C:\Users\willi\Desktop\CS441\.venv\Lib\site-packages\sklearn\svm\_base.py:236: FutureWarning: The `probability` parameter was deprecated in 1.9 and will be removed in version 1.11. Use `CalibratedClassifierCV(SVC(), ensemble=False)` instead of `SVC(probability=True)`
+  warnings.warn(
+C:\Users\willi\Desktop\CS441\.venv\Lib\site-packages\sklearn\svm\_base.py:236: FutureWarning: The `probability` parameter was deprecated in 1.9 and will be removed in version 1.11. Use `CalibratedClassifierCV(SVC(), ensemble=False)` instead of `SVC(probability=True)`
+  warnings.warn(
+C:\Users\willi\Desktop\CS441\.venv\Lib\site-packages\sklearn\svm\_base.py:236: FutureWarning: The `probability` parameter was deprecated in 1.9 and will be removed in version 1.11. Use `CalibratedClassifierCV(SVC(), ensemble=False)` instead of `SVC(probability=True)`
+  warnings.warn(
+C:\Users\willi\Desktop\CS441\.venv\Lib\site-packages\sklearn\svm\_base.py:236: FutureWarning: The `probability` parameter was deprecated in 1.9 and will be removed in version 1.11. Use `CalibratedClassifierCV(SVC(), ensemble=False)` instead of `SVC(probability=True)`
+  warnings.warn(
+C:\Users\willi\Desktop\CS441\.venv\Lib\site-packages\sklearn\svm\_base.py:236: FutureWarning: The `probability` parameter was deprecated in 1.9 and will be removed in version 1.11. Use `CalibratedClassifierCV(SVC(), ensemble=False)` instead of `SVC(probability=True)`
+  warnings.warn(
+C:\Users\willi\Desktop\CS441\.venv\Lib\site-packages\sklearn\svm\_base.py:236: FutureWarning: The `probability` parameter was deprecated in 1.9 and will be removed in version 1.11. Use `CalibratedClassifierCV(SVC(), ensemble=False)` instead of `SVC(probability=True)`
+  warnings.warn(
+C:\Users\willi\Desktop\CS441\.venv\Lib\site-packages\sklearn\svm\_base.py:236: FutureWarning: The `probability` parameter was deprecated in 1.9 and will be removed in version 1.11. Use `CalibratedClassifierCV(SVC(), ensemble=False)` instead of `SVC(probability=True)`
+  warnings.warn(
+C:\Users\willi\Desktop\CS441\.venv\Lib\site-packages\sklearn\svm\_base.py:236: FutureWarning: The `probability` parameter was deprecated in 1.9 and will be removed in version 1.11. Use `CalibratedClassifierCV(SVC(), ensemble=False)` instead of `SVC(probability=True)`
+  warnings.warn(
+C:\Users\willi\Desktop\CS441\.venv\Lib\site-packages\sklearn\svm\_base.py:236: FutureWarning: The `probability` parameter was deprecated in 1.9 and will be removed in version 1.11. Use `CalibratedClassifierCV(SVC(), ensemble=False)` instead of `SVC(probability=True)`
+  warnings.warn(
+C:\Users\willi\Desktop\CS441\.venv\Lib\site-packages\sklearn\svm\_base.py:236: FutureWarning: The `probability` parameter was deprecated in 1.9 and will be removed in version 1.11. Use `CalibratedClassifierCV(SVC(), ensemble=False)` instead of `SVC(probability=True)`
+  warnings.warn(
+[Parallel(n_jobs=12)]: Done 130 out of 130 | elapsed:  9.0min finished
+                             ztf_macro_f1  ztf_macro_f1_sd  ogle_macro_f1     fit_s
+hgb lr=0.05 leaves=31 l2=1         0.9472           0.0040         0.9760   59.6196
+hgb lr=0.1 leaves=63 l2=1          0.9472           0.0047         0.9765   69.6619
+hgb lr=0.1 leaves=31 l2=1          0.9472           0.0045         0.9754   54.0076
+hgb lr=0.05 leaves=31 l2=0         0.9471           0.0036         0.9760   53.6314
+hgb lr=0.05 leaves=63 l2=0         0.9469           0.0035         0.9761   65.9804
+hgb lr=0.1 leaves=63 l2=0          0.9468           0.0041         0.9762   42.7506
+hgb lr=0.05 leaves=63 l2=1         0.9468           0.0050         0.9761   81.5276
+hgb lr=0.05 leaves=15 l2=1         0.9465           0.0051         0.9755   37.8824
+hgb lr=0.1 leaves=31 l2=0          0.9464           0.0036         0.9753   41.6575
+hgb lr=0.05 leaves=15 l2=0         0.9461           0.0049         0.9758   36.4885
+hgb lr=0.1 leaves=15 l2=0          0.9460           0.0046         0.9752   35.2353
+hgb lr=0.1 leaves=15 l2=1          0.9460           0.0035         0.9759   36.7450
+rf leaf=1 max_features=sqrt        0.9457           0.0045         0.9752  102.1061
+rf leaf=3 max_features=0.33        0.9449           0.0039         0.9739  143.9231
+rf leaf=3 max_features=sqrt        0.9449           0.0042         0.9752   92.5617
+rf leaf=1 max_features=0.33        0.9448           0.0039         0.9748  157.0528
+et leaf=1                          0.9427           0.0034         0.9735   21.4014
+mlp 128-64 alpha=0.01              0.9414           0.0029         0.9707   11.5294
+svc-rbf C=10                       0.9407           0.0030         0.9728    4.2741
+mlp 128-64 alpha=0.0001            0.9405           0.0028         0.9717   10.6409
+et leaf=3                          0.9398           0.0049         0.9720   21.7000
+svc-rbf C=1                        0.9386           0.0047         0.9702    4.8051
+logreg C=10                        0.9209           0.0046         0.9598    2.4944
+logreg C=1                         0.9191           0.0053         0.9586    1.5508
+logreg C=0.1                       0.9117           0.0059         0.9547    0.9293
+knn k=15                           0.9103           0.0067         0.9526    0.2195
+
+selected: hgb lr=0.05 leaves=31 l2=1
+[Parallel(n_jobs=12)]: Using backend LokyBackend with 12 concurrent workers.
+[Parallel(n_jobs=12)]: Done   2 out of  20 | elapsed:   54.1s remaining:  8.1min
+[Parallel(n_jobs=12)]: Done   7 out of  20 | elapsed:  4.1min remaining:  7.6min
+[Parallel(n_jobs=12)]: Done  12 out of  20 | elapsed:  4.2min remaining:  2.8min
+[Parallel(n_jobs=12)]: Done  17 out of  20 | elapsed:  4.8min remaining:   51.0s
+[Parallel(n_jobs=12)]: Done  20 out of  20 | elapsed:  6.2min finished
+
+             log_loss     ece   brier  macro_f1  mean_confidence  accuracy
+none           0.2078  0.0323  0.0861    0.9472           0.9794    0.9471
+temperature    0.1551  0.0048  0.0779    0.9474           0.9500    0.9473
+sigmoid        0.1674  0.0154  0.0801    0.9473           0.9331    0.9472
+isotonic       0.1717  0.0132  0.0805    0.9472           0.9356    0.9471
+calibration chosen: temperature
+
+                                                    ztf_macro_f1  ztf_macro_f1_sd  ogle_macro_f1
+selected (26 model features, OGLE + ZTF-like rows)        0.9472           0.0040         0.9760
+A: train on OGLE rows only                                0.9344           0.0064         0.9768
+B: all 33 features (incl. 7 least-stable)                 0.9473           0.0032         0.9764
+
+       ZTF-like recall  OGLE recall  ZTF-like F1
+RRab             0.980        0.989        0.982
+RRc              0.959        0.971        0.953
+DCEP             0.976        0.992        0.977
+DSCT             0.951        0.988        0.940
+EB_NC            0.909        0.959        0.921
+EB_C             0.908        0.958        0.910
+wrote C:\Users\willi\Desktop\CS441\reports\phase2_model_selection.md, figures, and C:\Users\willi\Desktop\CS441\models\classifier.joblib (git 6439a03-dirty)
