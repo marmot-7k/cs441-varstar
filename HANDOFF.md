@@ -1,6 +1,6 @@
 # Handoff: CS 441 variable-star light-curve classifier
 
-Status as of 2026-11-25:
+Status as of 2026-11-27:
 - **Done:** Phase 0 (setup) and Phase 1 (training sample, period search,
   features, augmentation, robustness report).
 - **Phase 2 done: the model is frozen.** Track B (B1–B5) is complete:
@@ -10,11 +10,11 @@ Status as of 2026-11-25:
   - temperature-scaled probabilities.
 
   ZTF-like CV macro-F1 is 0.947. See section 2a.
-- **ZTF test set: ready to vet.** Candidates are drawn, and vetting batch 1 is
-  downloaded: 793 stars are ready to vet. **Hand vetting has not started.**
+- **ZTF test set: vetted.** 708 stars were accepted, and 705 have features.
   See section 2b.
-- **`12_evaluate_test.py` has never been run.**
-- **Plan for what's next:** section 11.
+- **Test evaluation done: run once, on 2026-11-27.** Macro-F1 is **0.918** and
+  balanced accuracy 0.915, against 0.947 in CV. See section 2c.
+- **Plan for what's next** (the app and the write-up): section 11.
 
 Read [CLAUDE.md](CLAUDE.md) first: it holds the project rules, and everything
 below follows them.
@@ -31,7 +31,7 @@ stars typed in VSX. The difficulty is the domain shift between the two surveys
 (band, cadence, number of points, noise), so most of the work so far went into
 a period search and features that survive that shift.
 
-## 2. Current numbers (OGLE only; the ZTF test set has not been touched)
+## 2. OGLE numbers (Phase 1; the ZTF test result is in section 2c)
 
 The training sample has 9,549 stars: 1,600 per class, except Cepheids, which
 have 1,549 (all that have at least 30 points). Each star appears three times:
@@ -175,6 +175,55 @@ Files:
   - `phase2_permutation_importance.png`
   - `phase2_calibration.png`
 
+## 2c. ZTF test result (the single logged run)
+
+On 2026-11-27, `12_evaluate_test.py --confirm "final evaluation of frozen
+model 0af5df4"` was run once:
+- **Model:** the frozen model from `0af5df4`.
+- **Code and data state:** `ca2bc4b`, with the final decisions and test
+  features committed before the run.
+- **Logged** in `reports/test_runs.log`, with the model and test-feature md5s.
+
+**Macro-F1 0.918, balanced accuracy 0.915** on 705 stars. The 3 stars with too
+few nights were excluded, and the log records them as unusable. For
+comparison, the ZTF-like CV estimate was 0.947.
+
+| | n | Recall | F1 |
+|---|---|---|---|
+| RRab | 91 | 1.000 | 1.000 |
+| RRc | 103 | 0.796 | 0.882 |
+| DCEP | 121 | 0.967 | 0.983 |
+| DSCT | 128 | 0.953 | 0.957 |
+| EB_NC | 128 | 0.992 | 0.858 |
+| EB_C | 134 | 0.784 | 0.830 |
+
+Confusion counts (rows are the true class, columns the prediction):
+
+| | RRab | RRc | DCEP | DSCT | EB_NC | EB_C |
+|---|---|---|---|---|---|---|
+| RRab | 91 | 0 | 0 | 0 | 0 | 0 |
+| RRc | 0 | 82 | 0 | 2 | 6 | 13 |
+| DCEP | 0 | 0 | 117 | 0 | 4 | 0 |
+| DSCT | 0 | 0 | 0 | 122 | 6 | 0 |
+| EB_NC | 0 | 0 | 0 | 0 | 127 | 1 |
+| EB_C | 0 | 1 | 0 | 3 | 25 | 105 |
+
+- **EB_NC acts as a catch-all.** 25 EB_C, 6 RRc, 6 DSCT and 4 DCEP were
+  predicted EB_NC, so EB_NC has recall 0.99 but F1 0.86.
+- **RRc predicted as binaries: 19 of 103** (13 EB_C, 6 EB_NC). This fits the
+  known period-search weakness, where an RRc can look like a contact binary
+  at half its period (section 6). Not yet checked star by star.
+- RRab, DCEP and DSCT carried over from OGLE to ZTF with little loss.
+
+Files: [reports/test_run_20261127-220119.md](reports/test_run_20261127-220119.md),
+`reports/figures/test_confusion_20261127-220119.png` and
+`reports/test_runs.log`.
+
+**This number is final.** Any further look at the test set (for example error
+analysis of the misclassified stars) is analysis for the write-up. Any model
+change would need a new freeze and a second logged run, and both runs must be
+reported.
+
 ## 2b. ZTF test-set builder: state
 
 - **Candidates** (`09_ztf_candidates.py`, about 1 min).
@@ -284,7 +333,24 @@ Files:
   - **appends to `reports/test_runs.log` before printing any metric**;
   - writes `reports/test_run_<timestamp>.md` and a confusion figure.
 
-  **It has never been run.**
+  It has been run **once**; results in section 2c.
+- **Vetting result** (finished 2026-11-27; `decisions_<label>.csv`, committed
+  in `ca2bc4b`):
+
+  | | RRab | RRc | DCEP | DSCT | EB_NC | EB_C |
+  |---|---|---|---|---|---|---|
+  | Accepted | 92 | 105 | 121 | 128 | 128 | 134 |
+  | Rejected | 18 | 6 | 13 | 17 | 15 | 14 |
+  | Unsure or undecided | 1 | 0 | 1 | 0 | 0 | 0 |
+  | Auto-rejected (< 30 points) | 39 | 39 | 15 | 5 | 7 | 2 |
+
+  - 708 accepted in total.
+  - `11` produced features for 705; RRab 7068117, RRc 676941 and RRc 1056466
+    have too few nights.
+  - Unsure and undecided stars are not in the test set.
+  - Some RRab accepts carry notes such as "no", "no sawtooth" and "two peaks".
+    You confirmed all decisions as final before the test run.
+  - RRab was kept at 92 (target about 100) and not extended.
 
 ---
 
@@ -715,6 +781,13 @@ item 5)
 - The earlier `phase2_model_selection.md` (features v2) was overwritten; its
   numbers are kept in the "Before" column of section 2a.
 
+**Vetting and test** (2026-11-27)
+- You finished vetting batch 1 and exported the decisions.
+- `11` computed the test features (log: `reports/ztf_features.log`).
+- Decisions confirmed final, RRab kept at 92; decisions and test features
+  committed (`ca2bc4b`).
+- One logged run of `12` (section 2c), committed with its report and figure.
+
 ---
 
 ## 10. Decisions taken on the open items (2026-11-24)
@@ -756,14 +829,20 @@ item 5)
    - `ztf_candidates.parquet`
    - `ztf_vetting/`
    - `ztf_cadence_reference*.parquet`
+6. **Test-set decisions** (2026-11-27):
+   - all vetting decisions final as exported, including accepts with
+     contradictory-looking notes;
+   - RRab kept at 92 accepted, not extended;
+   - one run of `12`, with the 3 no-feature stars excluded and counted as
+     unusable.
 
 ## 11. Plan: what's next
 
-There are two tracks: hand vetting (you) and finishing Phase 2 (code). They
-meet at a single, logged test evaluation. Everything in track B must be
-settled **before** anyone runs `12_evaluate_test.py`.
+Tracks A and B are both done, and the single logged test run is in (section
+2c). What remains is the app and the write-up, under **Then: test and app**
+below; step 1 there is done.
 
-**Track A: hand vetting (the long pole)**
+**Track A: hand vetting: DONE** (2026-11-27; section 2b)
 1. When the download finishes, open `data/interim/ztf_vetting/<label>.html`
    and vet batch 1 (150 per class). Export each page's CSV into
    `data/interim/ztf_vetting/`.
@@ -786,9 +865,10 @@ For reference, the steps were:
 | B4 | Freeze the model: final `08` run, then commit `models/classifier.{joblib,json}` with its git hash. | No |
 
 **Then: test and app**
-1. `11_ztf_features.py`, then **one** run of
-   `12_evaluate_test.py --confirm "final evaluation of frozen model 0af5df4"`.
-   Any later run is also logged and must be reported, never used for tuning.
+1. **Done:** `11_ztf_features.py`, then **one** run of
+   `12_evaluate_test.py --confirm "final evaluation of frozen model 0af5df4"`
+   (section 2c). Any later run is also logged and must be reported, never used
+   for tuning.
 2. Streamlit app in `app/`:
    - takes an upload of (t, mag, err);
    - runs `extract_features`;
@@ -796,7 +876,9 @@ For reference, the steps were:
    - shows the folded light curve at the found period and the class
      probabilities.
 3. Write-up: Phase 1 and 2 reports, the test run report, and the ablations
-   (augmentation, unstable features).
+   (augmentation, unstable features). Optionally, an error analysis of the
+   test confusions (EB_C → EB_NC, RRc → binaries) from the existing
+   predictions, presented as post-hoc analysis.
 
 ## 12. Gotchas
 
