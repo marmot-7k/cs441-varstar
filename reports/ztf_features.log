@@ -1,0 +1,17 @@
+decision  (open)  accept  auto-reject  reject  unsure
+label                                                
+DCEP           1     121           15      13       0
+DSCT           0     128            5      17       0
+EB_C           0     134            2      14       0
+EB_NC          0     128            7      15       0
+RRab           0      92           39      18       1
+RRc            0     105           39       6       0
+
+wrote C:\Users\willi\Desktop\CS441\data\processed\ztf_features.parquet: 708 accepted stars, 3 with too few points
+label
+DCEP     121
+DSCT     128
+EB_C     134
+EB_NC    128
+RRab      92
+RRc      105
