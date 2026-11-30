@@ -1,6 +1,6 @@
 # Handoff: CS 441 variable-star light-curve classifier
 
-Status as of 2026-11-27:
+Status as of 2026-11-27 (evening):
 - **Done:** Phase 0 (setup) and Phase 1 (training sample, period search,
   features, augmentation, robustness report).
 - **Phase 2 done: the model is frozen.** Track B (B1–B5) is complete:
@@ -14,7 +14,11 @@ Status as of 2026-11-27:
   See section 2b.
 - **Test evaluation done: run once, on 2026-11-27.** Macro-F1 is **0.918** and
   balanced accuracy 0.915, against 0.947 in CV. See section 2c.
-- **Plan for what's next** (the app and the write-up): section 11.
+- **App built** (2026-11-27): `app/app.py`, logic in `src/varstar/predict.py`,
+  12 tests. See section 2d.
+- **Post-hoc test analysis** saved as `scripts/15_posthoc_test_analysis.py`
+  (no model loaded) -> `reports/posthoc_test_analysis.md`.
+- **Plan for what's next** (the write-up and video): section 11.
 
 Read [CLAUDE.md](CLAUDE.md) first: it holds the project rules, and everything
 below follows them.
@@ -224,6 +228,42 @@ analysis of the misclassified stars) is analysis for the write-up. Any model
 change would need a new freeze and a second logged run, and both runs must be
 reported.
 
+## 2d. Streamlit app
+
+Run from the project root:
+
+    .venv/Scripts/python -I -m streamlit run app/app.py
+
+- `src/varstar/predict.py` holds the logic, so it is testable without
+  Streamlit:
+  - `load_model` refuses a model that is not frozen or whose feature version
+    or feature list differs from the code;
+  - `read_lightcurve_table` parses CSV/whitespace text, with or without a
+    header. For ZTF IRSA tables it keeps one filter (zr by default),
+    catflags == 0 and the best-sampled oid. Without an error column it
+    assumes 0.02 mag and says so;
+  - `classify` calls `extract_features` and the model, and returns the
+    probabilities, both periods, points and nights used, and the model
+    features outside the training range.
+- **Range check.** A feature counts as outside the training range below the
+  0.1% or above the 99.9% quantile of all 28,647 training rows. The cos/sin
+  phase features are skipped because they are bounded. 2.4% of training light
+  curves trip at least one feature; at 1-99% it was 20%, too many false alarms.
+- **Cautions shown in the app:**
+  - top probability below 60%;
+  - any feature outside the training range;
+  - more nights than 95% of training light curves (214), the regime where the
+    ZTF test errors were (report section 11).
+- **Always shown:** the ZTF test precision and recall of the predicted class,
+  read from the last entry of `reports/test_runs.log` (display only), and a
+  note that the probabilities are calibrated on simulated data only.
+- **Examples.** `app/examples/` holds one OGLE training star per class (the
+  first star with draw_rank >= 600 whose period the pipeline recovers),
+  labelled in the app as training stars. No ZTF test or cadence-reference star
+  is used anywhere in the app.
+- Tested with streamlit 1.67.0 (`AppTest`) and scikit-learn 1.9.1. All six
+  examples come out as their own class at p > 0.98, in 1-4 s each.
+
 ## 2b. ZTF test-set builder: state
 
 - **Candidates** (`09_ztf_candidates.py`, about 1 min).
@@ -367,8 +407,8 @@ reported.
 - Run everything with `.venv/Scripts/python -I ...`. The `-I` flag isolates
   the interpreter from the current directory; the package is found because it
   is installed.
-- Tests: `.venv/Scripts/python -I -m pytest -q`. There are 27 tests, they take
-  about 30 s and all pass.
+- Tests: `.venv/Scripts/python -I -m pytest -q`. There are 39 tests, they take
+  under a minute and all pass (`test_predict.py` loads the frozen model).
 - `tabulate` is not installed, so use `to_string()` instead of
   `to_markdown()`.
 - `nifty-ls` (a faster Lomb-Scargle) could not be installed because the
@@ -392,6 +432,8 @@ reported.
 | `scripts/12_evaluate_test.py --confirm "<reason>"` | Final test evaluation; logs every run | seconds | `reports/test_runs.log`, `reports/test_run_*.md` |
 | `scripts/13_ztf_cadence_reference.py [--n-jobs 4]` | B2: ZTF cadence of the reference set (times only, never test stars) | download-bound the first time; seconds from cache | `data/interim/ztf_cadence_reference*.parquet`, `reports/figures/cadence_reference.png` |
 | `scripts/14_dense_night_check.py [--per-class 20] [--compare-rev REV]` | B5 diagnostic: feature shift from dense nights on synthetic stars | about 2 min | `reports/dense_night_check.md` |
+| `scripts/15_posthoc_test_analysis.py` | Post-hoc analysis of the logged test run (report section 11): bootstrap/Wilson intervals, feature shift, period recovery on real ZTF. Never loads a model | about 30 s | `reports/posthoc_test_analysis.md` |
+| `.venv/Scripts/python -I -m streamlit run app/app.py` | The app (section 2d) | starts in a few seconds | browser page |
 
 ---
 
@@ -418,10 +460,12 @@ src/varstar/
   cadence.py             night definition (day boundary in the largest time-of-day gap),
                          night_index, night_weights (1 / points that night)
   plotstyle.py           shared figure palette/style and confusion-matrix figure
+  predict.py             app logic: load_model (checks), read_lightcurve_table, classify,
+                         training ranges, last logged test run (section 2d)
   vsx.py                 bulk VSX queries via VizieR mirrors, validated (raises on DB errors)
   ztf.py                 IRSA ZTF light-curve download (cached) and reader (r band, catflags=0,
                          best-sampled ZTF object); reference_mask (cadence reference set)
-scripts/01..14           pipeline (section 3)
+scripts/01..15           pipeline (section 3)
 tests/
   test_period.py         synthetic sinusoid, sawtooth pulsator, contact binary, detached binary
   test_features.py       names/finite, time+mag offset invariance, determinism, NaN handling,
@@ -431,7 +475,9 @@ tests/
   test_ztf_vsx.py        VSX TSV parser (incl. DB-error and truncation), ZTF reader
   test_cadence.py        night definition, night weights, weighted quantile, MODEL_FEATURES,
                          dense-night robustness of the features
-app/                     empty (Streamlit app is a later phase)
+  test_predict.py        app input parsing; frozen model on the six bundled examples
+app/app.py               Streamlit app (section 2d)
+app/examples/            one OGLE training star per class (CSV t, mag, err)
 models/                  frozen, calibrated classifier.joblib + classifier.json (section 2a)
 data/raw/                downloads, git-ignored (OGLE tarballs and .dat files, VSX JSON)
 data/interim/            catalogs, sample, candidate cache, exclusion list, per-star feature caches
@@ -694,11 +740,8 @@ recovery on copies is only 52%.
 - `fold` is a 5-fold StratifiedKFold assigned **per star** (seed 441). All
   three versions of a star share a fold, so copies never leak across folds.
 - Per-star cache: `data/interim/features_v3_aug5_878254d6/{id}.parquet`.
-  These older cache folders are obsolete and can be deleted:
-  - `features_v1_878254d6`
-  - `features_v1_aug2_878254d6`
-  - `features_v2_aug3_878254d6`
-  - `features_v2_aug4_878254d6`
+  The four older cache folders (v1, v1_aug2, v2_aug3, v2_aug4) were deleted
+  on 2026-11-27.
 
 ---
 
@@ -839,8 +882,8 @@ item 5)
 ## 11. Plan: what's next
 
 Tracks A and B are both done, and the single logged test run is in (section
-2c). What remains is the app and the write-up, under **Then: test and app**
-below; step 1 there is done.
+2c). The app is built too. What remains is the write-up and video (step 3
+under **Then: test and app** below), plus screenshots of the app.
 
 **Track A: hand vetting: DONE** (2026-11-27; section 2b)
 1. When the download finishes, open `data/interim/ztf_vetting/<label>.html`
@@ -869,16 +912,17 @@ For reference, the steps were:
    `12_evaluate_test.py --confirm "final evaluation of frozen model 0af5df4"`
    (section 2c). Any later run is also logged and must be reported, never used
    for tuning.
-2. Streamlit app in `app/`:
-   - takes an upload of (t, mag, err);
-   - runs `extract_features`;
-   - loads the frozen, calibrated model;
-   - shows the folded light curve at the found period and the class
-     probabilities.
+2. **Done (2026-11-27):** Streamlit app in `app/` (section 2d). Left: run it
+   on this machine and take screenshots for the write-up.
 3. Write-up: Phase 1 and 2 reports, the test run report, and the ablations
-   (augmentation, unstable features). Optionally, an error analysis of the
-   test confusions (EB_C → EB_NC, RRc → binaries) from the existing
-   predictions, presented as post-hoc analysis.
+   (augmentation, unstable features). The post-hoc analysis is done
+   (`15_posthoc_test_analysis.py`; report section 11). An optional deeper
+   error analysis needs per-star predictions, which the logged run did not
+   save: that means one more pass of the frozen model over the test set,
+   logged in `test_runs.log` and reported as analysis, never used for tuning.
+   Lead to check there: on real ZTF, contact binaries are doubled less often
+   (45% vs 86% on OGLE), so their r21_base looks like a non-contact binary's
+   (median 1.68 vs 0.23 on the copies).
 
 ## 12. Gotchas
 
@@ -898,8 +942,8 @@ For reference, the steps were:
 - Keep IRSA requests polite: at most 4 concurrent, a 1 s pause each.
 - Never send anything but public catalog coordinates (OGLE and VSX stars) and
   catalog constraints to external services.
-- Tests: there are 27 (17 core, 5 for VSX/ZTF, 5 for nights and weighting),
-  all offline.
+- Tests: there are 39 (17 core, 5 for VSX/ZTF, 5 for nights and weighting,
+  12 for the app), all offline; the app tests need `models/classifier.joblib`.
 - A download script left running from an earlier session can race a rerun on
   the same cache (a `.part` rename failed with WinError 32 once). Check that no
   old python process is still running before restarting a download.
