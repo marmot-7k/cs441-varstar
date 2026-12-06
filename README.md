@@ -147,8 +147,6 @@ app/              Streamlit app, six example light curves, synthetic demo input
 models/           frozen, calibrated classifier and its metadata
 data/             interim and processed data (raw downloads are git-ignored)
 reports/          logs, summaries, figures, test-run report
-CLAUDE.md         project rules
-HANDOFF.md        detailed technical notes and decision log
 ```
 
 ## Acknowledgements
