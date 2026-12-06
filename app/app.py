@@ -12,12 +12,22 @@ testing, with the period found from the data.
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
+
+import streamlit as st
+from streamlit import runtime
+
+if __name__ == "__main__" and not runtime.exists():
+    # Started with plain `python app/app.py` (e.g. the VS Code Run button): relaunch under Streamlit,
+    # since widgets and st.stop() do nothing without the Streamlit server.
+    from streamlit.web import cli as stcli
+    sys.argv = ["streamlit", "run", str(Path(__file__).resolve()), *sys.argv[1:]]
+    sys.exit(stcli.main())
 
 import altair as alt
 import numpy as np
 import pandas as pd
-import streamlit as st
 from matplotlib.figure import Figure
 
 from varstar.features import FEATURE_NAMES
